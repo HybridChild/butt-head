@@ -49,7 +49,7 @@ cargo run --bin single_button --release
 
 ### `dual_button`
 
-Two buttons coordinated across two independent tasks. Presses within 50 ms of each other are treated as a simultaneous combo, emitting `ButtonBothClick` / `ButtonBothHold` instead of the individual events.
+Two buttons coordinated across two independent tasks. Presses within 50 ms of each other are treated as a simultaneous combo, emitting `BothClick` / `BothHold` instead of the individual events.
 
 **Wiring for button B:**
 
