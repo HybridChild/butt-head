@@ -76,14 +76,14 @@ impl TimeInstant for EmbassyInstant {
 
 #[derive(Clone, Copy, defmt::Format)]
 enum InputEvent {
-    ButtonAClick,
-    ButtonBClick,
+    AClick,
+    BClick,
     /// Fired once when both buttons are pressed within the combo window.
-    ButtonBothClick,
-    ButtonAHold,
-    ButtonBHold,
+    BothClick,
+    AHold,
+    BHold,
     /// Fired on every hold interval while both buttons remain pressed.
-    ButtonBothHold,
+    BothHold,
 }
 
 // ---------------------------------------------------------------------------
@@ -152,7 +152,7 @@ async fn button_a_task(mut button: ExtiInput<'static>) {
                 let other = BUTTON_B_PRESS_TICKS.load(Ordering::Relaxed);
                 if other != u32::MAX && ticks.abs_diff(other) <= COMBO_WINDOW_TICKS {
                     COMBINED.store(true, Ordering::Relaxed);
-                    sender.send(InputEvent::ButtonBothClick).await;
+                    sender.send(InputEvent::BothClick).await;
                 }
             }
             Some(Event::Release { click_follows, .. }) => {
@@ -164,14 +164,14 @@ async fn button_a_task(mut button: ExtiInput<'static>) {
                     COMBINED.store(false, Ordering::Relaxed);
                 }
             }
-            Some(Event::Click { .. }) => sender.send(InputEvent::ButtonAClick).await,
+            Some(Event::Click { .. }) => sender.send(InputEvent::AClick).await,
             Some(Event::Hold { .. }) => {
-                // Button A is responsible for emitting ButtonBothHold so that
+                // Button A is responsible for emitting BothHold so that
                 // button B's task can simply skip it and avoid duplicates.
                 if COMBINED.load(Ordering::Relaxed) {
-                    sender.send(InputEvent::ButtonBothHold).await;
+                    sender.send(InputEvent::BothHold).await;
                 } else {
-                    sender.send(InputEvent::ButtonAHold).await;
+                    sender.send(InputEvent::AHold).await;
                 }
             }
             None => {}
@@ -203,7 +203,7 @@ async fn button_b_task(mut button: ExtiInput<'static>) {
                 let other = BUTTON_A_PRESS_TICKS.load(Ordering::Relaxed);
                 if other != u32::MAX && ticks.abs_diff(other) <= COMBO_WINDOW_TICKS {
                     COMBINED.store(true, Ordering::Relaxed);
-                    sender.send(InputEvent::ButtonBothClick).await;
+                    sender.send(InputEvent::BothClick).await;
                 }
             }
             Some(Event::Release { click_follows, .. }) => {
@@ -215,12 +215,12 @@ async fn button_b_task(mut button: ExtiInput<'static>) {
                     COMBINED.store(false, Ordering::Relaxed);
                 }
             }
-            Some(Event::Click { .. }) => sender.send(InputEvent::ButtonBClick).await,
+            Some(Event::Click { .. }) => sender.send(InputEvent::BClick).await,
             Some(Event::Hold { .. }) => {
-                // Button A handles ButtonBothHold; button B skips it to avoid
+                // Button A handles BothHold; button B skips it to avoid
                 // duplicate events on the channel.
                 if !COMBINED.load(Ordering::Relaxed) {
-                    sender.send(InputEvent::ButtonBHold).await;
+                    sender.send(InputEvent::BHold).await;
                 }
             }
             None => {}

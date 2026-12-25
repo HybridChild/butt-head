@@ -11,6 +11,7 @@ env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: "-D warnings"
 
+# The ruleset on `main` requires some of these jobs by name. The name of an example job is made up of its matrix values.
 jobs:
   test:
     name: Test Suite
@@ -21,26 +22,7 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Cache cargo registry
-        uses: actions/cache@v5
-        with:
-          path: ~/.cargo/registry
-          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Cache cargo index
-        uses: actions/cache@v5
-        with:
-          path: ~/.cargo/git
-          key: ${{ runner.os }}-cargo-index-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Cache cargo build
-        uses: actions/cache@v5
-        with:
-          path: target
-          key: ${{ runner.os }}-cargo-build-target-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Run tests
-        run: cargo test --no-default-features
+      - run: scripts/ci-local test
 
   clippy:
     name: Clippy
@@ -52,30 +34,9 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+          targets: thumbv6m-none-eabi
 
-      - name: Cache cargo registry
-        uses: actions/cache@v5
-        with:
-          path: ~/.cargo/registry
-          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Cache cargo index
-        uses: actions/cache@v5
-        with:
-          path: ~/.cargo/git
-          key: ${{ runner.os }}-cargo-index-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Cache cargo build
-        uses: actions/cache@v5
-        with:
-          path: target
-          key: ${{ runner.os }}-cargo-build-target-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Run clippy (no features)
-        run: cargo clippy --lib --no-default-features -- -D warnings
-
-      - name: Run clippy (all features)
-        run: cargo clippy --lib --all-features -- -D warnings
+      - run: scripts/ci-local clippy
 
   fmt:
     name: Format
@@ -88,59 +49,20 @@ jobs:
         with:
           components: rustfmt
 
-      - name: Check formatting (main library)
-        run: cargo fmt --all -- --check
-
-      - name: Check formatting (examples)
-        run: |
-          (cd examples/native && cargo fmt -- --check)
-          (cd examples/stm32f0 && cargo fmt -- --check)
-          (cd examples/stm32f0-embassy && cargo fmt -- --check)
+      - run: scripts/ci-local fmt
 
   no_std:
     name: no_std Compatibility
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        target:
-          - thumbv6m-none-eabi
-          - thumbv7em-none-eabihf
-        features:
-          - ""
-          - "defmt"
     steps:
       - uses: actions/checkout@v6
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: thumbv6m-none-eabi,thumbv7em-none-eabihf
 
-      - name: Cache cargo registry
-        uses: actions/cache@v5
-        with:
-          path: ~/.cargo/registry
-          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Cache cargo index
-        uses: actions/cache@v5
-        with:
-          path: ~/.cargo/git
-          key: ${{ runner.os }}-cargo-index-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Cache cargo build
-        uses: actions/cache@v5
-        with:
-          path: target
-          key: ${{ runner.os }}-cargo-build-target-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Build for ${{ matrix.target }}
-        run: |
-          if [ -z "${{ matrix.features }}" ]; then
-            cargo build --target ${{ matrix.target }} --lib --release --no-default-features
-          else
-            cargo build --target ${{ matrix.target }} --lib --release --no-default-features --features "${{ matrix.features }}"
-          fi
+      - run: scripts/ci-local no_std
 
   examples:
     name: Example Projects
@@ -149,35 +71,28 @@ jobs:
       matrix:
         include:
           - example: native
-            working-directory: examples/native
+            directory: examples/native
           - example: stm32f0
-            working-directory: examples/stm32f0
-            rust-target: thumbv6m-none-eabi
+            directory: examples/stm32f0
+            target: thumbv6m-none-eabi
           - example: stm32f0-embassy
-            working-directory: examples/stm32f0-embassy
-            rust-target: thumbv6m-none-eabi
+            directory: examples/stm32f0-embassy
+            target: thumbv6m-none-eabi
     steps:
       - uses: actions/checkout@v6
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: ${{ matrix.target }}
 
-      - name: Install ARM target
-        if: ${{ matrix.rust-target != '' }}
-        run: rustup target add ${{ matrix.rust-target }}
-
-      - name: Cache cargo registry
+      - name: Cache dependencies
         uses: actions/cache@v5
         with:
-          path: ~/.cargo/registry
-          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
+          path: |
+            ~/.cargo/registry
+            ${{ matrix.directory }}/target
+          key: ${{ runner.os }}-example-${{ matrix.example }}-${{ hashFiles(format('{0}/Cargo.toml', matrix.directory)) }}
 
-      - name: Cache cargo index
-        uses: actions/cache@v5
-        with:
-          path: ~/.cargo/git
-          key: ${{ runner.os }}-cargo-index-${{ hashFiles('**/Cargo.lock') }}
-
-      - name: Build example
-        working-directory: ${{ matrix.working-directory }}
-        run: cargo build --release
+      - run: scripts/ci-local ${{ matrix.example }}
