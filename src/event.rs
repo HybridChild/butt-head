@@ -6,12 +6,7 @@ pub enum Event {
     Press,
 
     /// The button was released. `duration_ms` is the total time it was held.
-    /// `click_follows` is `true` when a [`Event::Click`] will follow (the
-    /// release ends a click gesture), and `false` when it ends a hold gesture.
-    Release {
-        duration_ms: u32,
-        click_follows: bool,
-    },
+    Release { duration_ms: u32 },
 
     /// A complete click gesture (press + release, no hold).
     /// `count` starts at 1. Fires once after the click timeout expires with no

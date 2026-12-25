@@ -1,7 +1,7 @@
 use crate::{Config, Event, ServiceTiming};
 
 /// Milliseconds from `since` to `now`, stopping at `u32::MAX`. The subtraction wraps, so no value of `now` can panic.
-pub(crate) fn elapsed_ms(since: u64, now: u64) -> u32 {
+fn elapsed_ms(since: u64, now: u64) -> u32 {
     u32::try_from(now.wrapping_sub(since)).unwrap_or(u32::MAX)
 }
 
@@ -40,20 +40,11 @@ impl StateMachine {
         }
     }
 
-    /// Returns the instant the button was pressed if currently in the `Pressed`
-    /// state, or `None` otherwise.
-    pub fn pressed_at(&self) -> Option<u64> {
-        match self.state {
-            State::Pressed { pressed_at, .. } => Some(pressed_at),
-            _ => None,
-        }
-    }
-
     /// Cancels a pending `Click` event by resetting from `WaitForMultiClick`
     /// back to `Idle`. Returns `true` if a pending click was cancelled, `false`
     /// if the state machine was not in `WaitForMultiClick`.
     ///
-    /// Call this from an `Event::Release { click_follows: true, .. }` handler
+    /// Call this from an `Event::Release` handler
     /// to suppress the upcoming `Click` (e.g. when the release was part of a
     /// multi-button combo gesture).
     pub fn cancel_pending_click(&mut self) -> bool {
@@ -95,13 +86,7 @@ impl StateMachine {
                     if hold_level > 0 {
                         // A hold was emitted — this is not a click.
                         self.state = State::Idle;
-                        (
-                            Some(Event::Release {
-                                duration_ms,
-                                click_follows: false,
-                            }),
-                            ServiceTiming::Idle,
-                        )
+                        (Some(Event::Release { duration_ms }), ServiceTiming::Idle)
                     } else {
                         let new_count = click_count.saturating_add(1);
                         let at_max = new_count >= self.config.max_click_count;
@@ -116,13 +101,7 @@ impl StateMachine {
                         } else {
                             ServiceTiming::Delay(self.config.click_timeout_ms)
                         };
-                        (
-                            Some(Event::Release {
-                                duration_ms,
-                                click_follows: true,
-                            }),
-                            timing,
-                        )
+                        (Some(Event::Release { duration_ms }), timing)
                     }
                 }
                 _ => {

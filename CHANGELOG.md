@@ -37,6 +37,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   Some(Event::Press) => pressed_at = now,
   ```
 
+- **`ButtHead::is_pressed()` and `ButtHead::pressed_duration()` are removed.** An application that passes the state of the button and the time already has both. For a combination of buttons, set the time on `Event::Press` and clear it on `Event::Release`:
+
+  ```rust
+  // Before
+  let together = other.pressed_duration(now).is_some_and(|held| held.as_millis() <= 50);
+  // After, with a `pressed_at: Option<u64>` for each button
+  let together = other_pressed_at.is_some_and(|at| now - at <= 50);
+  ```
+
+- **`Event::Release` no longer has `click_follows`.** It was also `true` for a click that went on to be part of a hold, for which no `Click` is reported. `cancel_pending_click()` returns whether there was a click to cancel.
+
 - **`Config` is built with `const fn`s** instead of a struct literal, and its fields are private. It starts from the defaults: a click timeout of 300 ms, a hold delay of 500 ms, a hold interval of 200 ms and no cap on the clicks. A `hold_interval_ms` or `max_click_count` of 0 panics, which in a `static` is a compile error.
 
   ```rust

@@ -33,13 +33,9 @@ Match on exactly the gestures you care about and ignore the rest. All gesture se
 - A long press fires `Hold` events — never a `Click`.
 - Click-then-hold is distinguished from plain hold via `clicks_before`.
 
-For multi-button combos, the library provides a set of coordination primitives:
+For a combination of buttons, call `cancel_pending_click()` on the `Release` of a press that was part of it. No `Click` is then reported for that press.
 
-- `Event::Release { click_follows, .. }` tells you whether a `Click` event will follow, so you can decide whether to suppress it (e.g. when the release was part of a combo).
-- `cancel_pending_click()` cancels the pending `Click` when called from a `Release { click_follows: true }` handler — transitions the state machine back to `Idle` with no click emitted.
-- `is_pressed()` and `pressed_duration_ms(now)` let you query button state directly at any time without waiting for an event.
-
-See [`examples/stm32f0-embassy`](examples/stm32f0-embassy/) (`dual_button` binary) for a complete two-button coordination example using these primitives.
+See [`examples/stm32f0-embassy`](examples/stm32f0-embassy/) (`dual_button` binary) for a complete example.
 
 ## Configuration
 
@@ -65,7 +61,7 @@ These are the defaults, so a configuration names only the settings that differ. 
 | Event | When it fires |
 | ----- | ------------- |
 | `Press` | Immediately on every press edge |
-| `Release { duration_ms, click_follows }` | Immediately on every release edge; `click_follows` is `true` when a `Click` event will follow (i.e. no hold was emitted), `false` on a hold-release |
+| `Release { duration_ms }` | Immediately on every release edge |
 | `Click { count }` | After `click_timeout_ms` with no further press, or immediately when `max_click_count` is reached; `count` reflects multi-clicks |
 | `Hold { clicks_before, level }` | Repeatedly while held; `level` increments on each repeat |
 

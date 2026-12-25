@@ -78,13 +78,7 @@ fn release_after_hold_emits_release_with_correct_duration() {
 
     let result = button.update(false, 800);
 
-    assert_eq!(
-        result.event,
-        Some(Event::Release {
-            duration_ms: 800,
-            click_follows: false,
-        })
-    );
+    assert_eq!(result.event, Some(Event::Release { duration_ms: 800 }));
 }
 
 // --- Click-and-hold ---
