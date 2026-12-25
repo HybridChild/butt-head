@@ -21,7 +21,7 @@ cargo run --release
 
 Bare-metal STM32F0 (Nucleo-F072RB) using `cortex-m-rt` and a hand-rolled SysTick millisecond counter. The user button on PC13 drives the state machine; events and LED state are reported over RTT.
 
-Demonstrates the minimal time trait implementation needed for a `no_std` target with no OS or async runtime.
+Demonstrates the library on a `no_std` target with no OS or async runtime.
 
 ```sh
 cd examples/stm32f0/

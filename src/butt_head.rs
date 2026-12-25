@@ -1,33 +1,31 @@
-use crate::TimeDuration;
 use crate::config::Config;
 use crate::event::Event;
 use crate::service_timing::ServiceTiming;
-use crate::state_machine::{Edge, StateMachine};
-use crate::time::TimeInstant;
+use crate::state_machine::{Edge, StateMachine, elapsed_ms};
 
 /// The result of a single `update()` call.
 #[derive(Debug, Clone, Copy)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-pub struct UpdateResult<D: TimeDuration, I: TimeInstant<Duration = D>> {
+pub struct UpdateResult {
     /// The event produced by this update, if any.
-    pub event: Option<Event<D, I>>,
+    pub event: Option<Event>,
     /// When to call `update()` again. See [`ServiceTiming`].
-    pub next_service: ServiceTiming<D>,
+    pub next_service: ServiceTiming,
 }
 
 /// Button input processor.
 ///
 /// Expects clean, debounced input. If your button is subject to mechanical
 /// bounce, debounce the signal before passing it to `update()`.
-pub struct ButtHead<I: TimeInstant> {
+pub struct ButtHead {
     prev_input: bool,
-    state_machine: StateMachine<I>,
-    config: &'static Config<I::Duration>,
+    state_machine: StateMachine,
+    config: &'static Config,
 }
 
-impl<I: TimeInstant> ButtHead<I> {
+impl ButtHead {
     /// Creates a new `ButtHead` instance with the given configuration.
-    pub fn new(config: &'static Config<I::Duration>) -> Self {
+    pub fn new(config: &'static Config) -> Self {
         Self {
             prev_input: false,
             state_machine: StateMachine::new(config),
@@ -42,16 +40,16 @@ impl<I: TimeInstant> ButtHead<I> {
 
     /// Returns the instant at which the button was last pressed, or `None` if
     /// the button is not currently pressed.
-    pub fn press_instant(&self) -> Option<I> {
+    pub fn press_instant(&self) -> Option<u64> {
         self.state_machine.pressed_at()
     }
 
-    /// Returns how long the button has been continuously held, or `None` if it
-    /// is not currently pressed.
-    pub fn pressed_duration(&self, now: I) -> Option<I::Duration> {
+    /// Returns for how many milliseconds the button has been continuously held, or
+    /// `None` if it is not currently pressed.
+    pub fn pressed_duration_ms(&self, now: u64) -> Option<u32> {
         self.state_machine
             .pressed_at()
-            .map(|at| now.duration_since(at))
+            .map(|at| elapsed_ms(at, now))
     }
 
     /// Cancels the pending `Click` event when the state machine is in
@@ -69,9 +67,9 @@ impl<I: TimeInstant> ButtHead<I> {
     /// Advances the state machine.
     ///
     /// `is_pressed` is the raw pin state (before active-low inversion).
-    /// `now` is the current timestamp. Returns the resulting event and the
+    /// `now` is the clock reading in milliseconds, and any value is accepted. Returns the resulting event and the
     /// recommended time for the next call.
-    pub fn update(&mut self, is_pressed: bool, now: I) -> UpdateResult<I::Duration, I> {
+    pub fn update(&mut self, is_pressed: bool, now: u64) -> UpdateResult {
         let input = if self.config.active_low {
             !is_pressed
         } else {

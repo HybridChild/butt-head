@@ -1,5 +1,28 @@
 # Changelog
 
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+### Breaking
+
+- **Time is a `u64` of milliseconds**, passed as `now`, and durations are `u32` milliseconds with names in `_ms`. `TimeInstant` and `TimeDuration` are removed, and so are the type parameters of `ButtHead`, `Config`, `Event`, `ServiceTiming` and `UpdateResult`.
+
+  ```rust
+  // Before, with two traits implemented for MyInstant and MyDuration
+  let mut button = ButtHead::<MyInstant>::new(&CONFIG);
+  let result = button.update(pin.is_high(), MyInstant::now());
+  // After
+  let mut button = ButtHead::new(&CONFIG);
+  let result = button.update(pin.is_high(), millis());
+  ```
+
+### Added
+
+- `rust-version` in `Cargo.toml`: the crate needs Rust 1.85 or later.
+
 ## [0.2.0] - 2026-02-23
 
 ### Added
@@ -31,3 +54,7 @@ Initial public release.
 - Optional `defmt` feature for structured RTT logging
 - `no_std` by default; verified on `thumbv6m-none-eabi` and `thumbv7em-none-eabihf`
 - Examples: native (`std::time`), STM32 bare-metal (SysTick), STM32 Embassy
+
+[Unreleased]: https://github.com/HybridChild/butt-head/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/HybridChild/butt-head/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/HybridChild/butt-head/releases/tag/v0.1.0

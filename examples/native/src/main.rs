@@ -1,7 +1,7 @@
 use std::io::{self, Write};
 use std::time::{Duration, Instant};
 
-use butt_head::{ButtHead, Config, ServiceTiming, TimeDuration, TimeInstant};
+use butt_head::{ButtHead, Config, ServiceTiming};
 use crossterm::event::{
     self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEventKind, MouseButton,
     MouseEventKind,
@@ -9,53 +9,13 @@ use crossterm::event::{
 use crossterm::execute;
 use crossterm::terminal;
 
-// --- Time wrappers ---
-
-#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
-struct StdDuration(Duration);
-
-impl TimeDuration for StdDuration {
-    const ZERO: Self = StdDuration(Duration::ZERO);
-
-    fn as_millis(&self) -> u64 {
-        self.0.as_millis() as u64
-    }
-
-    fn from_millis(millis: u64) -> Self {
-        StdDuration(Duration::from_millis(millis))
-    }
-
-    fn saturating_sub(self, other: Self) -> Self {
-        StdDuration(self.0.saturating_sub(other.0))
-    }
-}
-
-#[derive(Copy, Clone, PartialEq, Debug)]
-struct StdInstant(Instant);
-
-impl TimeInstant for StdInstant {
-    type Duration = StdDuration;
-
-    fn duration_since(&self, earlier: Self) -> StdDuration {
-        StdDuration(self.0.duration_since(earlier.0))
-    }
-
-    fn checked_add(self, duration: StdDuration) -> Option<Self> {
-        self.0.checked_add(duration.0).map(StdInstant)
-    }
-
-    fn checked_sub(self, duration: StdDuration) -> Option<Self> {
-        self.0.checked_sub(duration.0).map(StdInstant)
-    }
-}
-
 // --- Config ---
 
-static CONFIG: Config<StdDuration> = Config {
+static CONFIG: Config = Config {
     active_low: false,
-    click_timeout: StdDuration(Duration::from_millis(120)),
-    hold_delay: StdDuration(Duration::from_millis(500)),
-    hold_interval: StdDuration(Duration::from_millis(300)),
+    click_timeout_ms: 120,
+    hold_delay_ms: 500,
+    hold_interval_ms: 300,
     max_click_count: None,
 };
 
@@ -72,9 +32,12 @@ fn run() -> io::Result<()> {
     println!("  Q or ESC           →  quit\r");
     println!("─────────────────────────────────────────\r\n\r");
 
-    let mut button = ButtHead::<StdInstant>::new(&CONFIG);
+    let start = Instant::now();
+    let now = || start.elapsed().as_millis() as u64;
+
+    let mut button = ButtHead::new(&CONFIG);
     let mut is_pressed = false;
-    let mut result = button.update(false, StdInstant(Instant::now()));
+    let mut result = button.update(false, now());
 
     loop {
         if let Some(ev) = result.event {
@@ -84,7 +47,7 @@ fn run() -> io::Result<()> {
 
         let timeout = match result.next_service {
             ServiceTiming::Immediate => Some(Duration::ZERO),
-            ServiceTiming::Delay(d) => Some(d.0),
+            ServiceTiming::Delay(ms) => Some(Duration::from_millis(ms.into())),
             ServiceTiming::Idle => None,
         };
 
@@ -111,7 +74,7 @@ fn run() -> io::Result<()> {
             _ => {}
         }
 
-        result = button.update(is_pressed, StdInstant(Instant::now()));
+        result = button.update(is_pressed, now());
     }
 
     execute!(stdout, DisableMouseCapture)?;

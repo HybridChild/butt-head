@@ -24,51 +24,7 @@ use embassy_sync::channel::Channel;
 use embassy_time::{Duration, Instant, Timer, with_timeout};
 use {defmt_rtt as _, panic_probe as _};
 
-use butt_head::{ButtHead, Config, Event, ServiceTiming, TimeDuration, TimeInstant};
-
-// ---------------------------------------------------------------------------
-// Time wrappers
-// ---------------------------------------------------------------------------
-
-#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, defmt::Format)]
-struct EmbassyDuration(Duration);
-
-impl TimeDuration for EmbassyDuration {
-    const ZERO: Self = EmbassyDuration(Duration::from_ticks(0));
-
-    fn as_millis(&self) -> u64 {
-        self.0.as_millis()
-    }
-
-    fn from_millis(millis: u64) -> Self {
-        EmbassyDuration(Duration::from_millis(millis))
-    }
-
-    fn saturating_sub(self, other: Self) -> Self {
-        EmbassyDuration(Duration::from_ticks(
-            self.0.as_ticks().saturating_sub(other.0.as_ticks()),
-        ))
-    }
-}
-
-#[derive(Copy, Clone, PartialEq)]
-struct EmbassyInstant(Instant);
-
-impl TimeInstant for EmbassyInstant {
-    type Duration = EmbassyDuration;
-
-    fn duration_since(&self, earlier: Self) -> EmbassyDuration {
-        EmbassyDuration(self.0 - earlier.0)
-    }
-
-    fn checked_add(self, duration: EmbassyDuration) -> Option<Self> {
-        Some(EmbassyInstant(self.0 + duration.0))
-    }
-
-    fn checked_sub(self, duration: EmbassyDuration) -> Option<Self> {
-        self.0.checked_sub(duration.0).map(EmbassyInstant)
-    }
-}
+use butt_head::{ButtHead, Config, Event, ServiceTiming};
 
 // ---------------------------------------------------------------------------
 // InputEvent
@@ -92,20 +48,18 @@ enum InputEvent {
 
 static INPUT_CHANNEL: Channel<CriticalSectionRawMutex, InputEvent, 8> = Channel::new();
 
-// Lower 32 bits of the embassy tick counter at the most recent press, or
+// Lower 32 bits of the time of the most recent press in milliseconds, or
 // u32::MAX as a sentinel meaning "not pressed".  Written on Press, cleared on
-// Release.  AtomicU64 is unavailable on Cortex-M0; the lower 32 bits overflow
-// every ~131 s at 32 768 Hz, making a false positive during the 50 ms combo
-// window negligibly unlikely.
-static BUTTON_A_PRESS_TICKS: AtomicU32 = AtomicU32::new(u32::MAX);
-static BUTTON_B_PRESS_TICKS: AtomicU32 = AtomicU32::new(u32::MAX);
+// Release.  AtomicU64 is unavailable on Cortex-M0.
+static BUTTON_A_PRESS_MS: AtomicU32 = AtomicU32::new(u32::MAX);
+static BUTTON_B_PRESS_MS: AtomicU32 = AtomicU32::new(u32::MAX);
 
 // Set by whichever task detects the combo (presses second within the window).
 // Cleared when both buttons have been released.
 static COMBINED: AtomicBool = AtomicBool::new(false);
 
 // Two presses within this window are treated as simultaneous.
-const COMBO_WINDOW_TICKS: u32 = Duration::from_millis(50).as_ticks() as u32;
+const COMBO_WINDOW_MS: u32 = 50;
 
 // Settling time for button B (external, no hardware debounce).
 // After any edge the task sleeps this long before reading the pin again.
@@ -115,11 +69,11 @@ const DEBOUNCE_B: Duration = Duration::from_millis(10);
 // Button config
 // ---------------------------------------------------------------------------
 
-static BUTTON_CONFIG: Config<EmbassyDuration> = Config {
+static BUTTON_CONFIG: Config = Config {
     active_low: true,
-    click_timeout: EmbassyDuration(Duration::from_millis(120)),
-    hold_delay: EmbassyDuration(Duration::from_millis(500)),
-    hold_interval: EmbassyDuration(Duration::from_millis(300)),
+    click_timeout_ms: 120,
+    hold_delay_ms: 500,
+    hold_interval_ms: 300,
     max_click_count: Some(1),
 };
 
@@ -140,17 +94,17 @@ bind_interrupts!(struct Irqs {
 #[embassy_executor::task]
 async fn button_a_task(mut button: ExtiInput<'static>) {
     let sender = INPUT_CHANNEL.sender();
-    let mut bh: ButtHead<EmbassyInstant> = ButtHead::new(&BUTTON_CONFIG);
+    let mut bh: ButtHead = ButtHead::new(&BUTTON_CONFIG);
 
     loop {
-        let result = bh.update(button.is_high(), EmbassyInstant(Instant::now()));
+        let result = bh.update(button.is_high(), Instant::now().as_millis());
 
         match result.event {
             Some(Event::Press { at }) => {
-                let ticks = at.0.as_ticks() as u32;
-                BUTTON_A_PRESS_TICKS.store(ticks, Ordering::Relaxed);
-                let other = BUTTON_B_PRESS_TICKS.load(Ordering::Relaxed);
-                if other != u32::MAX && ticks.abs_diff(other) <= COMBO_WINDOW_TICKS {
+                let at = at as u32;
+                BUTTON_A_PRESS_MS.store(at, Ordering::Relaxed);
+                let other = BUTTON_B_PRESS_MS.load(Ordering::Relaxed);
+                if other != u32::MAX && at.abs_diff(other) <= COMBO_WINDOW_MS {
                     COMBINED.store(true, Ordering::Relaxed);
                     sender.send(InputEvent::BothClick).await;
                 }
@@ -159,8 +113,8 @@ async fn button_a_task(mut button: ExtiInput<'static>) {
                 if COMBINED.load(Ordering::Relaxed) && click_follows {
                     bh.cancel_pending_click();
                 }
-                BUTTON_A_PRESS_TICKS.store(u32::MAX, Ordering::Relaxed);
-                if BUTTON_B_PRESS_TICKS.load(Ordering::Relaxed) == u32::MAX {
+                BUTTON_A_PRESS_MS.store(u32::MAX, Ordering::Relaxed);
+                if BUTTON_B_PRESS_MS.load(Ordering::Relaxed) == u32::MAX {
                     COMBINED.store(false, Ordering::Relaxed);
                 }
             }
@@ -180,8 +134,9 @@ async fn button_a_task(mut button: ExtiInput<'static>) {
         match result.next_service {
             ServiceTiming::Immediate => {}
             ServiceTiming::Idle => button.wait_for_any_edge().await,
-            ServiceTiming::Delay(d) => {
-                let _ = with_timeout(d.0, button.wait_for_any_edge()).await;
+            ServiceTiming::Delay(ms) => {
+                let _ = with_timeout(Duration::from_millis(ms.into()), button.wait_for_any_edge())
+                    .await;
             }
         }
     }
@@ -191,17 +146,17 @@ async fn button_a_task(mut button: ExtiInput<'static>) {
 #[embassy_executor::task]
 async fn button_b_task(mut button: ExtiInput<'static>) {
     let sender = INPUT_CHANNEL.sender();
-    let mut bh: ButtHead<EmbassyInstant> = ButtHead::new(&BUTTON_CONFIG);
+    let mut bh: ButtHead = ButtHead::new(&BUTTON_CONFIG);
 
     loop {
-        let result = bh.update(button.is_high(), EmbassyInstant(Instant::now()));
+        let result = bh.update(button.is_high(), Instant::now().as_millis());
 
         match result.event {
             Some(Event::Press { at }) => {
-                let ticks = at.0.as_ticks() as u32;
-                BUTTON_B_PRESS_TICKS.store(ticks, Ordering::Relaxed);
-                let other = BUTTON_A_PRESS_TICKS.load(Ordering::Relaxed);
-                if other != u32::MAX && ticks.abs_diff(other) <= COMBO_WINDOW_TICKS {
+                let at = at as u32;
+                BUTTON_B_PRESS_MS.store(at, Ordering::Relaxed);
+                let other = BUTTON_A_PRESS_MS.load(Ordering::Relaxed);
+                if other != u32::MAX && at.abs_diff(other) <= COMBO_WINDOW_MS {
                     COMBINED.store(true, Ordering::Relaxed);
                     sender.send(InputEvent::BothClick).await;
                 }
@@ -210,8 +165,8 @@ async fn button_b_task(mut button: ExtiInput<'static>) {
                 if COMBINED.load(Ordering::Relaxed) && click_follows {
                     bh.cancel_pending_click();
                 }
-                BUTTON_B_PRESS_TICKS.store(u32::MAX, Ordering::Relaxed);
-                if BUTTON_A_PRESS_TICKS.load(Ordering::Relaxed) == u32::MAX {
+                BUTTON_B_PRESS_MS.store(u32::MAX, Ordering::Relaxed);
+                if BUTTON_A_PRESS_MS.load(Ordering::Relaxed) == u32::MAX {
                     COMBINED.store(false, Ordering::Relaxed);
                 }
             }
@@ -235,8 +190,11 @@ async fn button_b_task(mut button: ExtiInput<'static>) {
                 button.wait_for_any_edge().await;
                 Timer::after(DEBOUNCE_B).await;
             }
-            ServiceTiming::Delay(d) => {
-                if with_timeout(d.0, button.wait_for_any_edge()).await.is_ok() {
+            ServiceTiming::Delay(ms) => {
+                if with_timeout(Duration::from_millis(ms.into()), button.wait_for_any_edge())
+                    .await
+                    .is_ok()
+                {
                     Timer::after(DEBOUNCE_B).await;
                 }
             }

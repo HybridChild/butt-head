@@ -2,7 +2,7 @@
 
 A main loop with one button and every setting in use, built with `opt-level = "z"` and LTO. The sizes depend only on the toolchain, not on hardware.
 
-**Generated:** 2026-12-25 10:25:23 UTC
+**Generated:** 2026-12-25 10:29:47 UTC
 
 **Toolchain:** rustc 1.100.0 (0ef1bc386 2026-11-09)
 
@@ -10,8 +10,8 @@ A main loop with one button and every setting in use, built with `opt-level = "z
 
 | Target | Flash |
 |--------|-------|
-| Cortex-M0+ (`thumbv6m-none-eabi`) | 1105 B |
-| Cortex-M4F (`thumbv7em-none-eabihf`) | 569 B |
+| Cortex-M0+ (`thumbv6m-none-eabi`) | 577 B |
+| Cortex-M4F (`thumbv7em-none-eabihf`) | 497 B |
 
 ## Largest Symbols
 
@@ -20,22 +20,20 @@ Sizes in bytes.
 ### Cortex-M0+
 
 ```
-  538  compiler_builtins::mem::memcpy
-  500  _start
+  528  _start
    16  butt_head_binary_test::EVENT
-   16  butt_head_binary_test::NEXT_SERVICE
-   10  __aeabi_memcpy
     8  butt_head_binary_test::NOW
+    8  butt_head_binary_test::NEXT_SERVICE
     1  butt_head_binary_test::PRESSED
 ```
 
 ### Cortex-M4F
 
 ```
-  512  _start
+  448  _start
    16  butt_head_binary_test::EVENT
-   16  butt_head_binary_test::NEXT_SERVICE
     8  butt_head_binary_test::NOW
+    8  butt_head_binary_test::NEXT_SERVICE
     1  butt_head_binary_test::PRESSED
 ```
 

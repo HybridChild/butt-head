@@ -1,21 +1,22 @@
-use crate::{TimeDuration, TimeInstant};
-
 /// A button event produced by the state machine.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-pub enum Event<D: TimeDuration, I: TimeInstant<Duration = D>> {
+pub enum Event {
     /// The button was pressed. Fires immediately on press edge.
     /// `at` is the timestamp of the press, identical to what
     /// [`crate::ButtHead::press_instant`] returns during the pressed state.
-    Press { at: I },
+    Press { at: u64 },
 
-    /// The button was released. `duration` is the total time it was held.
+    /// The button was released. `duration_ms` is the total time it was held.
     /// `click_follows` is `true` when a [`Event::Click`] will follow (the
     /// release ends a click gesture), and `false` when it ends a hold gesture.
-    Release { duration: D, click_follows: bool },
+    Release {
+        duration_ms: u32,
+        click_follows: bool,
+    },
 
     /// A complete click gesture (press + release, no hold).
-    /// `count` starts at 1. Fires once after `click_timeout` expires with no
+    /// `count` starts at 1. Fires once after the click timeout expires with no
     /// further press. A double-click produces a single `Click { count: 2 }`.
     Click { count: u8 },
 

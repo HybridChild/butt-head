@@ -10,72 +10,31 @@ use panic_halt as _;
 use rtt_target::{rprintln, rtt_init_print};
 use stm32f0xx_hal::{pac, prelude::*};
 
-use butt_head::{ButtHead, Config, Event, ServiceTiming, TimeDuration, TimeInstant};
+use butt_head::{ButtHead, Config, Event, ServiceTiming};
 
 // --- Millisecond counter (SysTick fires every 1ms) ---
 
-static MILLIS: Mutex<Cell<u32>> = Mutex::new(Cell::new(0));
+static MILLIS: Mutex<Cell<u64>> = Mutex::new(Cell::new(0));
 
 #[cortex_m_rt::exception]
 fn SysTick() {
     critical_section::with(|cs| {
         let c = MILLIS.borrow(cs);
-        c.set(c.get().wrapping_add(1));
+        c.set(c.get() + 1);
     });
 }
 
-fn now() -> HalInstant {
-    critical_section::with(|cs| HalInstant(MILLIS.borrow(cs).get()))
-}
-
-// --- Time types ---
-
-#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, Debug)]
-struct HalDuration(u32);
-
-impl TimeDuration for HalDuration {
-    const ZERO: Self = HalDuration(0);
-
-    fn as_millis(&self) -> u64 {
-        self.0 as u64
-    }
-
-    fn from_millis(millis: u64) -> Self {
-        HalDuration(millis as u32)
-    }
-
-    fn saturating_sub(self, other: Self) -> Self {
-        HalDuration(self.0.saturating_sub(other.0))
-    }
-}
-
-#[derive(Copy, Clone, PartialEq, Debug)]
-struct HalInstant(u32);
-
-impl TimeInstant for HalInstant {
-    type Duration = HalDuration;
-
-    fn duration_since(&self, earlier: Self) -> HalDuration {
-        // wrapping_sub handles counter rollover (~49 days)
-        HalDuration(self.0.wrapping_sub(earlier.0))
-    }
-
-    fn checked_add(self, duration: HalDuration) -> Option<Self> {
-        Some(HalInstant(self.0.wrapping_add(duration.0)))
-    }
-
-    fn checked_sub(self, duration: HalDuration) -> Option<Self> {
-        Some(HalInstant(self.0.wrapping_sub(duration.0)))
-    }
+fn now() -> u64 {
+    critical_section::with(|cs| MILLIS.borrow(cs).get())
 }
 
 // --- Config ---
 
-static CONFIG: Config<HalDuration> = Config {
+static CONFIG: Config = Config {
     active_low: false,
-    click_timeout: HalDuration(120),
-    hold_delay: HalDuration(500),
-    hold_interval: HalDuration(300),
+    click_timeout_ms: 120,
+    hold_delay_ms: 500,
+    hold_interval_ms: 300,
     max_click_count: None,
 };
 
@@ -110,7 +69,7 @@ fn main() -> ! {
     // is_low() returns true when button is pressed, which we pass directly as is_pressed.
     let button = cortex_m::interrupt::free(|cs| gpioc.pc13.into_pull_up_input(cs));
 
-    let mut butt_head = ButtHead::<HalInstant>::new(&CONFIG);
+    let mut butt_head = ButtHead::new(&CONFIG);
 
     rprintln!("Ready — press the user button (PC13)");
 
