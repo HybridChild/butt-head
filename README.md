@@ -11,7 +11,7 @@ A `no_std` Rust library for processing button inputs in embedded systems. Transf
 
 ## What You Get
 
-Feed in a pin state and a timestamp. Get back a structured event and a hint for when to call again.
+Feed in a pin state and the time in milliseconds. Get back a structured event and a hint for when to call again.
 
 ```rust
 let result = button.update(pin.is_high(), now());
@@ -22,7 +22,7 @@ match result.event {
     Some(Event::Hold { clicks_before: 0, level: 0 })  => hold_started(),
     Some(Event::Hold { clicks_before: 1, .. })        => click_then_hold(),
     Some(Event::Press { .. })                         => led_on(),
-    Some(Event::Release { duration, .. })             => led_off(),
+    Some(Event::Release { .. })             => led_off(),
     _ => {}
 }
 ```
@@ -38,19 +38,19 @@ For multi-button combos, the library provides a set of coordination primitives:
 - `Event::Press { at }` carries the press timestamp, letting you compare press times across buttons to detect simultaneous presses.
 - `Event::Release { click_follows, .. }` tells you whether a `Click` event will follow, so you can decide whether to suppress it (e.g. when the release was part of a combo).
 - `cancel_pending_click()` cancels the pending `Click` when called from a `Release { click_follows: true }` handler — transitions the state machine back to `Idle` with no click emitted.
-- `is_pressed()` and `pressed_duration(now)` let you query button state directly at any time without waiting for an event.
+- `is_pressed()` and `pressed_duration_ms(now)` let you query button state directly at any time without waiting for an event.
 
 See [`examples/stm32f0-embassy`](examples/stm32f0-embassy/) (`dual_button` binary) for a complete two-button coordination example using these primitives.
 
 ## Configuration
 
 ```rust
-static CONFIG: Config<MyDuration> = Config {
-    active_low: true,                              // pin low = pressed
-    click_timeout: MyDuration::from_millis(300),   // multi-click window
-    hold_delay: MyDuration::from_millis(500),      // time until first Hold fires
-    hold_interval: MyDuration::from_millis(200),   // time between subsequent Holds
-    max_click_count: None,                         // None = always wait for click_timeout
+static CONFIG: Config = Config {
+    active_low: true,         // pin low = pressed
+    click_timeout_ms: 300,    // multi-click window
+    hold_delay_ms: 500,       // time until first Hold fires
+    hold_interval_ms: 200,    // time between subsequent Holds
+    max_click_count: None,    // None = always wait for click_timeout_ms
 };
 
 let mut button = ButtHead::new(&CONFIG);
@@ -58,9 +58,9 @@ let mut button = ButtHead::new(&CONFIG);
 
 Config lives as a `&'static` reference — zero runtime overhead, sits in flash on embedded targets.
 
-`max_click_count` lets you short-circuit the `click_timeout` wait:
+`max_click_count` lets you short-circuit the `click_timeout_ms` wait:
 
-- `None` — always wait for `click_timeout` to expire before emitting (default).
+- `None` — always wait for `click_timeout_ms` to expire before emitting (default).
 - `Some(1)` — emit `Click` on every release immediately, with no timeout wait.
 - `Some(n)` — emit immediately once the n-th click in a sequence lands.
 
@@ -69,8 +69,8 @@ Config lives as a `&'static` reference — zero runtime overhead, sits in flash 
 | Event | When it fires |
 | ----- | ------------- |
 | `Press { at }` | Immediately on every press edge; `at` is the timestamp of the press |
-| `Release { duration, click_follows }` | Immediately on every release edge; `click_follows` is `true` when a `Click` event will follow (i.e. no hold was emitted), `false` on a hold-release |
-| `Click { count }` | After `click_timeout` with no further press, or immediately when `max_click_count` is reached; `count` reflects multi-clicks |
+| `Release { duration_ms, click_follows }` | Immediately on every release edge; `click_follows` is `true` when a `Click` event will follow (i.e. no hold was emitted), `false` on a hold-release |
+| `Click { count }` | After `click_timeout_ms` with no further press, or immediately when `max_click_count` is reached; `count` reflects multi-clicks |
 | `Hold { clicks_before, level }` | Repeatedly while held; `level` increments on each repeat |
 
 ## Power-Efficient Scheduling
@@ -79,7 +79,7 @@ Every call to `update()` returns a `ServiceTiming` hint telling you exactly when
 
 ```rust
 match result.next_service {
-    ServiceTiming::Delay(d) => timer.set_alarm(d),   // timer-driven wakeup
+    ServiceTiming::Delay(ms) => timer.set_alarm(ms), // timer-driven wakeup
     ServiceTiming::Idle     => wait_for_interrupt(), // sleep until pin changes
     ServiceTiming::Immediate => {}                   // call again immediately
 }
@@ -89,7 +89,7 @@ During idle your firmware sleeps until a pin interrupt fires. During a gesture t
 
 ## Works Everywhere
 
-**butt-head** is HAL-agnostic. Integrate it by implementing two small traits — `TimeDuration` and `TimeInstant` — for your platform's time types. See [`examples/`](examples/README.md) for complete integrations with `std::time`, STM32 SysTick, and Embassy.
+**butt-head** is HAL-agnostic. It reads no clock: `now` is a `u64` of milliseconds from whatever clock the platform has. See [`examples/`](examples/README.md) for complete integrations with `std::time`, STM32 SysTick, and Embassy.
 
 ## Feature Flags
 

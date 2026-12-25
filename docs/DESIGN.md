@@ -83,7 +83,11 @@ When two good properties pull against each other, the higher one wins. Where tha
 
 ### Time
 
-**The application's own time types implement two traits**, `TimeInstant` and `TimeDuration`. The price is that every application writes both, usually around types it does not own, and that `ButtHead`, `Config`, `Event` and `ServiceTiming` all carry a type parameter. Everything is compared in milliseconds whatever the types are.
+**A clock reading is a `u64` of milliseconds, passed in as `now`, and a duration is a `u32` of milliseconds.** The library holds no clock, so a test passes plain numbers, and one reading can serve every button in the same pass of the main loop. Milliseconds are far finer than a finger, and the `_ms` names say which unit a number is in.
+
+**Clock arithmetic wraps**, so no value of `now` can make a call panic.
+
+**Never make time generic.** A trait for instants and durations looks portable, but every comparison is in milliseconds, so the trait only adds a conversion. It would put a type parameter on every type in the crate, and make each application wrap its platform's time types, because it owns neither them nor the trait.
 
 ### Events
 

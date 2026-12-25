@@ -13,57 +13,15 @@ bind_interrupts!(struct Irqs {
     EXTI4_15 => exti::InterruptHandler<interrupt::typelevel::EXTI4_15>;
 });
 
-use butt_head::{ButtHead, Config, Event, ServiceTiming, TimeDuration, TimeInstant};
-
-// --- Time wrappers ---
-
-#[derive(Copy, Clone, PartialEq, Eq, PartialOrd, Ord, defmt::Format)]
-struct EmbassyDuration(Duration);
-
-impl TimeDuration for EmbassyDuration {
-    const ZERO: Self = EmbassyDuration(Duration::from_ticks(0));
-
-    fn as_millis(&self) -> u64 {
-        self.0.as_millis()
-    }
-
-    fn from_millis(millis: u64) -> Self {
-        EmbassyDuration(Duration::from_millis(millis))
-    }
-
-    fn saturating_sub(self, other: Self) -> Self {
-        EmbassyDuration(Duration::from_ticks(
-            self.0.as_ticks().saturating_sub(other.0.as_ticks()),
-        ))
-    }
-}
-
-#[derive(Copy, Clone, PartialEq, defmt::Format)]
-struct EmbassyInstant(Instant);
-
-impl TimeInstant for EmbassyInstant {
-    type Duration = EmbassyDuration;
-
-    fn duration_since(&self, earlier: Self) -> EmbassyDuration {
-        EmbassyDuration(self.0 - earlier.0)
-    }
-
-    fn checked_add(self, duration: EmbassyDuration) -> Option<Self> {
-        Some(EmbassyInstant(self.0 + duration.0))
-    }
-
-    fn checked_sub(self, duration: EmbassyDuration) -> Option<Self> {
-        self.0.checked_sub(duration.0).map(EmbassyInstant)
-    }
-}
+use butt_head::{ButtHead, Config, Event, ServiceTiming};
 
 // --- Config ---
 
-static CONFIG: Config<EmbassyDuration> = Config {
+static CONFIG: Config = Config {
     active_low: true,
-    click_timeout: EmbassyDuration(Duration::from_millis(120)),
-    hold_delay: EmbassyDuration(Duration::from_millis(500)),
-    hold_interval: EmbassyDuration(Duration::from_millis(300)),
+    click_timeout_ms: 120,
+    hold_delay_ms: 500,
+    hold_interval_ms: 300,
     max_click_count: None,
 };
 
@@ -82,12 +40,12 @@ async fn main(_spawner: Spawner) {
     // ExtiInput lets us sleep until a pin edge rather than polling.
     let mut button = ExtiInput::new(p.PC13, p.EXTI13, Pull::Up, Irqs);
 
-    let mut butt_head = ButtHead::<EmbassyInstant>::new(&CONFIG);
+    let mut butt_head = ButtHead::new(&CONFIG);
 
     info!("Ready — press the user button (PC13)");
 
     loop {
-        let result = butt_head.update(button.is_high(), EmbassyInstant(Instant::now()));
+        let result = butt_head.update(button.is_high(), Instant::now().as_millis());
 
         if let Some(event) = result.event {
             info!("{:?}", event);
@@ -107,8 +65,9 @@ async fn main(_spawner: Spawner) {
         // Immediate: call update() again without yielding.
         match result.next_service {
             ServiceTiming::Immediate => {}
-            ServiceTiming::Delay(d) => {
-                let _ = with_timeout(d.0, button.wait_for_any_edge()).await;
+            ServiceTiming::Delay(ms) => {
+                let _ = with_timeout(Duration::from_millis(ms.into()), button.wait_for_any_edge())
+                    .await;
             }
             ServiceTiming::Idle => {
                 button.wait_for_any_edge().await;

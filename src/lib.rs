@@ -3,11 +3,11 @@
 //! Transforms clean boolean pin states into gesture events — clicks, multi-clicks,
 //! and holds — through a configurable state machine. Pure logic: no I/O, no HAL,
 //! no interrupts required.
+//!
+//! The library never reads a clock: `now` is a `u64` clock reading in milliseconds, and
+//! every duration is a `u32` of milliseconds.
 
 #![no_std]
-
-mod time;
-pub use time::{TimeDuration, TimeInstant};
 
 mod event;
 pub use event::Event;

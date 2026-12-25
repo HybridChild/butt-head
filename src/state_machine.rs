@@ -1,9 +1,9 @@
-use crate::{Config, Event, ServiceTiming, TimeDuration, TimeInstant};
+use crate::{Config, Event, ServiceTiming};
 
-type UpdateResult<I> = (
-    Option<Event<<I as TimeInstant>::Duration, I>>,
-    ServiceTiming<<I as TimeInstant>::Duration>,
-);
+/// Milliseconds from `since` to `now`, stopping at `u32::MAX`. The subtraction wraps, so no value of `now` can panic.
+pub(crate) fn elapsed_ms(since: u64, now: u64) -> u32 {
+    u32::try_from(now.wrapping_sub(since)).unwrap_or(u32::MAX)
+}
 
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum Edge {
@@ -12,27 +12,27 @@ pub(crate) enum Edge {
 }
 
 #[derive(Debug, Clone, Copy)]
-enum State<I: TimeInstant> {
+enum State {
     Idle,
     Pressed {
-        pressed_at: I,
-        next_hold_at: I,
+        pressed_at: u64,
+        next_hold_at: u64,
         click_count: u8,
         hold_level: u8,
     },
     WaitForMultiClick {
         click_count: u8,
-        released_at: I,
+        released_at: u64,
     },
 }
 
-pub(crate) struct StateMachine<I: TimeInstant> {
-    state: State<I>,
-    config: &'static Config<I::Duration>,
+pub(crate) struct StateMachine {
+    state: State,
+    config: &'static Config,
 }
 
-impl<I: TimeInstant> StateMachine<I> {
-    pub fn new(config: &'static Config<I::Duration>) -> Self {
+impl StateMachine {
+    pub fn new(config: &'static Config) -> Self {
         Self {
             state: State::Idle,
             config,
@@ -41,7 +41,7 @@ impl<I: TimeInstant> StateMachine<I> {
 
     /// Returns the instant the button was pressed if currently in the `Pressed`
     /// state, or `None` otherwise.
-    pub fn pressed_at(&self) -> Option<I> {
+    pub fn pressed_at(&self) -> Option<u64> {
         match self.state {
             State::Pressed { pressed_at, .. } => Some(pressed_at),
             _ => None,
@@ -64,11 +64,11 @@ impl<I: TimeInstant> StateMachine<I> {
         }
     }
 
-    pub fn update(&mut self, edge: Option<Edge>, now: I) -> UpdateResult<I> {
+    pub fn update(&mut self, edge: Option<Edge>, now: u64) -> (Option<Event>, ServiceTiming) {
         match self.state {
             State::Idle => match edge {
                 Some(Edge::Press) => {
-                    let next_hold_at = now.checked_add(self.config.hold_delay).unwrap_or(now);
+                    let next_hold_at = now.wrapping_add(self.config.hold_delay_ms.into());
                     self.state = State::Pressed {
                         pressed_at: now,
                         next_hold_at,
@@ -77,7 +77,7 @@ impl<I: TimeInstant> StateMachine<I> {
                     };
                     (
                         Some(Event::Press { at: now }),
-                        ServiceTiming::Delay(self.config.hold_delay),
+                        ServiceTiming::Delay(self.config.hold_delay_ms),
                     )
                 }
                 _ => (None, ServiceTiming::Idle),
@@ -90,13 +90,13 @@ impl<I: TimeInstant> StateMachine<I> {
                 hold_level,
             } => match edge {
                 Some(Edge::Release) => {
-                    let duration = now.duration_since(pressed_at);
+                    let duration_ms = elapsed_ms(pressed_at, now);
                     if hold_level > 0 {
                         // A hold was emitted — this is not a click.
                         self.state = State::Idle;
                         (
                             Some(Event::Release {
-                                duration,
+                                duration_ms,
                                 click_follows: false,
                             }),
                             ServiceTiming::Idle,
@@ -116,11 +116,11 @@ impl<I: TimeInstant> StateMachine<I> {
                         let timing = if at_max {
                             ServiceTiming::Immediate
                         } else {
-                            ServiceTiming::Delay(self.config.click_timeout)
+                            ServiceTiming::Delay(self.config.click_timeout_ms)
                         };
                         (
                             Some(Event::Release {
-                                duration,
+                                duration_ms,
                                 click_follows: true,
                             }),
                             timing,
@@ -129,26 +129,29 @@ impl<I: TimeInstant> StateMachine<I> {
                 }
                 _ => {
                     // No edge — check if the hold deadline has been reached.
-                    let elapsed = now.duration_since(pressed_at);
-                    let hold_elapsed = next_hold_at.duration_since(pressed_at);
+                    let elapsed = now.wrapping_sub(pressed_at);
+                    let hold_elapsed = next_hold_at.wrapping_sub(pressed_at);
 
-                    if elapsed.as_millis() >= hold_elapsed.as_millis() {
+                    if elapsed >= hold_elapsed {
                         let event = Event::Hold {
                             clicks_before: click_count,
                             level: hold_level,
                         };
-                        let new_next_hold_at = next_hold_at
-                            .checked_add(self.config.hold_interval)
-                            .unwrap_or(next_hold_at);
+                        let new_next_hold_at =
+                            next_hold_at.wrapping_add(self.config.hold_interval_ms.into());
                         self.state = State::Pressed {
                             pressed_at,
                             next_hold_at: new_next_hold_at,
                             click_count,
                             hold_level: hold_level.saturating_add(1),
                         };
-                        (Some(event), ServiceTiming::Delay(self.config.hold_interval))
+                        (
+                            Some(event),
+                            ServiceTiming::Delay(self.config.hold_interval_ms),
+                        )
                     } else {
-                        let remaining = hold_elapsed.saturating_sub(elapsed);
+                        // Within `hold_delay_ms` or `hold_interval_ms`, so it fits a `u32`.
+                        let remaining = (hold_elapsed - elapsed) as u32;
                         (None, ServiceTiming::Delay(remaining))
                     }
                 }
@@ -159,7 +162,7 @@ impl<I: TimeInstant> StateMachine<I> {
                 released_at,
             } => match edge {
                 Some(Edge::Press) => {
-                    let next_hold_at = now.checked_add(self.config.hold_delay).unwrap_or(now);
+                    let next_hold_at = now.wrapping_add(self.config.hold_delay_ms.into());
                     self.state = State::Pressed {
                         pressed_at: now,
                         next_hold_at,
@@ -168,7 +171,7 @@ impl<I: TimeInstant> StateMachine<I> {
                     };
                     (
                         Some(Event::Press { at: now }),
-                        ServiceTiming::Delay(self.config.hold_delay),
+                        ServiceTiming::Delay(self.config.hold_delay_ms),
                     )
                 }
                 _ => {
@@ -185,15 +188,15 @@ impl<I: TimeInstant> StateMachine<I> {
                         );
                     }
 
-                    let elapsed = now.duration_since(released_at);
-                    if elapsed.as_millis() >= self.config.click_timeout.as_millis() {
+                    let elapsed = elapsed_ms(released_at, now);
+                    if elapsed >= self.config.click_timeout_ms {
                         self.state = State::Idle;
                         (
                             Some(Event::Click { count: click_count }),
                             ServiceTiming::Idle,
                         )
                     } else {
-                        let remaining = self.config.click_timeout.saturating_sub(elapsed);
+                        let remaining = self.config.click_timeout_ms - elapsed;
                         (None, ServiceTiming::Delay(remaining))
                     }
                 }
