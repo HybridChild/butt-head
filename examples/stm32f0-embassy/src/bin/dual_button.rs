@@ -42,7 +42,7 @@ async fn main(_spawner: Spawner) {
             board.user_button.is_pressed(),
             board.external_button.is_pressed(),
         ];
-        let mut next_service = ServiceTiming::Idle;
+        let mut next_service = ServiceTiming::Forever;
 
         for this in 0..2 {
             let other = 1 - this;
@@ -82,10 +82,12 @@ async fn main(_spawner: Spawner) {
         );
         let changed = match next_service {
             ServiceTiming::Immediate => false,
-            ServiceTiming::Delay(ms) => with_timeout(Duration::from_millis(ms.into()), change)
-                .await
-                .is_ok(),
-            ServiceTiming::Idle => {
+            ServiceTiming::Delay(ms) => {
+                with_timeout(Duration::from_millis(ms.get().into()), change)
+                    .await
+                    .is_ok()
+            }
+            ServiceTiming::Forever => {
                 change.await;
                 true
             }

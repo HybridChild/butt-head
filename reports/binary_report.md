@@ -2,7 +2,7 @@
 
 A main loop with one button and every setting in use, built with `opt-level = "z"` and LTO. The sizes depend only on the toolchain, not on hardware.
 
-**Generated:** 2026-12-25 10:36:38 UTC
+**Generated:** 2026-12-25 10:37:24 UTC
 
 **Toolchain:** rustc 1.100.0 (0ef1bc386 2026-11-09)
 

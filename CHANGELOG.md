@@ -63,6 +63,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   static CONFIG: Config = Config::new().hold_delay_ms(800).max_click_count(2);
   ```
 
+- **`ServiceTiming::Idle` is `ServiceTiming::Forever`, and `Delay` holds a `NonZeroU32`** of milliseconds. The hint says when to call again and not what the button is doing, and a delay of 0 is always `Immediate`.
+
+  ```rust
+  // Before
+  ServiceTiming::Delay(duration) => sleep(duration),
+  ServiceTiming::Idle => wait_for_pin(),
+  // After
+  ServiceTiming::Delay(ms) => sleep_ms(ms.get()),
+  ServiceTiming::Forever => wait_for_pin(),
+  ```
+
 ### Changed
 
 - `update()` is `#[must_use]`, because a dropped result can be a lost event.
@@ -79,12 +90,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `ServiceTiming` is ordered by urgency, so the hint for several buttons is the `min` of theirs.
 - `ButtHead::new` is a `const fn`, so a button can be a `static`.
 - `ButtHead` and `Config` derive `Debug`.
 - `rust-version` in `Cargo.toml`: the crate needs Rust 1.85 or later.
 
 ## [0.2.0] - 2026-02-23
 
+- **`ServiceTiming::Idle` is `ServiceTiming::Forever`, and `Delay` holds a `NonZeroU32`** of milliseconds. The hint says when to call again and not what the button is doing, and a delay of 0 is always `Immediate`.
+
+  ```rust
+  // Before
+  ServiceTiming::Delay(duration) => sleep(duration),
+  ServiceTiming::Idle => wait_for_pin(),
+  // After
+  ServiceTiming::Delay(ms) => sleep_ms(ms.get()),
+  ServiceTiming::Forever => wait_for_pin(),
+  ```
+
 ### Changed
 
 - `update()` is `#[must_use]`, because a dropped result can be a lost event.
@@ -101,12 +124,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `ServiceTiming` is ordered by urgency, so the hint for several buttons is the `min` of theirs.
 - `ButtHead::new` is a `const fn`, so a button can be a `static`.
 - `ButtHead` and `Config` derive `Debug`.
 - `ButtHead::press_instant()` — returns the `TimeInstant` at which the button was last pressed, or `None` if not currently pressed; enables multi-button combo detection
 - `Event::Release::click_follows: bool` — `true` when a `Click` event will follow (click gesture), `false` when it ends a hold gesture
 - `ButtHead::cancel_pending_click()` — cancels the pending `Click` event when the state machine is in `WaitForMultiClick`, transitioning back to `Idle`; call from an `Event::Release { click_follows: true }` handler to suppress a click that was part of a combo gesture
 - `Event::Press { at: I }` — the press timestamp is now carried directly in the event, avoiding the need to call `press_instant()` immediately after handling a `Press` event
+
+- **`ServiceTiming::Idle` is `ServiceTiming::Forever`, and `Delay` holds a `NonZeroU32`** of milliseconds. The hint says when to call again and not what the button is doing, and a delay of 0 is always `Immediate`.
+
+  ```rust
+  // Before
+  ServiceTiming::Delay(duration) => sleep(duration),
+  ServiceTiming::Idle => wait_for_pin(),
+  // After
+  ServiceTiming::Delay(ms) => sleep_ms(ms.get()),
+  ServiceTiming::Forever => wait_for_pin(),
+  ```
 
 ### Changed
 
@@ -118,6 +153,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Initial public release.
 
+- **`ServiceTiming::Idle` is `ServiceTiming::Forever`, and `Delay` holds a `NonZeroU32`** of milliseconds. The hint says when to call again and not what the button is doing, and a delay of 0 is always `Immediate`.
+
+  ```rust
+  // Before
+  ServiceTiming::Delay(duration) => sleep(duration),
+  ServiceTiming::Idle => wait_for_pin(),
+  // After
+  ServiceTiming::Delay(ms) => sleep_ms(ms.get()),
+  ServiceTiming::Forever => wait_for_pin(),
+  ```
+
 ### Changed
 
 - `update()` is `#[must_use]`, because a dropped result can be a lost event.
@@ -134,6 +180,7 @@ Initial public release.
 
 ### Added
 
+- `ServiceTiming` is ordered by urgency, so the hint for several buttons is the `min` of theirs.
 - `ButtHead::new` is a `const fn`, so a button can be a `static`.
 - `ButtHead` and `Config` derive `Debug`.
 - `ButtHead` state machine processing boolean pin states into gesture events

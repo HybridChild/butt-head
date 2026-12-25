@@ -36,9 +36,9 @@ async fn main(_spawner: Spawner) {
         match result.next_service {
             ServiceTiming::Immediate => {}
             ServiceTiming::Delay(ms) => {
-                let _ = with_timeout(Duration::from_millis(ms.into()), change).await;
+                let _ = with_timeout(Duration::from_millis(ms.get().into()), change).await;
             }
-            ServiceTiming::Idle => change.await,
+            ServiceTiming::Forever => change.await,
         }
     }
 }

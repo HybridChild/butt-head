@@ -82,7 +82,7 @@ fn a_call_that_finds_two_events_due_asks_to_be_called_again_at_once() {
 
     let release = button.update(false, 600);
     assert_eq!(release.event, Some(Event::Release { duration_ms: 600 }));
-    assert_eq!(release.next_service, ServiceTiming::Idle);
+    assert_eq!(release.next_service, ServiceTiming::Forever);
 }
 
 #[test]
@@ -154,8 +154,8 @@ fn run(config: &'static Config, changes: &[u64], sleep: Sleep) -> Vec<(u64, Even
 fn punctual(now: u64, hint: ServiceTiming) -> Option<u64> {
     match hint {
         ServiceTiming::Immediate => Some(now),
-        ServiceTiming::Delay(ms) => Some(now + u64::from(ms)),
-        ServiceTiming::Idle => None,
+        ServiceTiming::Delay(ms) => Some(now + u64::from(ms.get())),
+        ServiceTiming::Forever => None,
     }
 }
 

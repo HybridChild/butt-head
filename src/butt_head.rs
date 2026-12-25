@@ -1,3 +1,5 @@
+use core::num::NonZeroU32;
+
 use crate::{Config, Event, ServiceTiming};
 
 /// What a call to [`ButtHead::update()`] found.
@@ -188,11 +190,11 @@ impl ButtHead {
             return ServiceTiming::Immediate;
         }
         match self.wait() {
-            None => ServiceTiming::Idle,
-            Some((since, wait_ms)) => match wait_ms.saturating_sub(now.wrapping_sub(since)) {
-                0 => ServiceTiming::Immediate,
-                ms => ServiceTiming::Delay(ms),
-            },
+            None => ServiceTiming::Forever,
+            Some((since, wait_ms)) => {
+                let remaining_ms = wait_ms.saturating_sub(now.wrapping_sub(since));
+                NonZeroU32::new(remaining_ms).map_or(ServiceTiming::Immediate, ServiceTiming::Delay)
+            }
         }
     }
 }

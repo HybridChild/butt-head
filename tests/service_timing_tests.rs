@@ -12,7 +12,7 @@ fn hints<const N: usize>(button: &mut ButtHead, calls: [(bool, u64); N]) -> [Ser
 fn a_button_that_is_up_needs_no_call_until_it_is_pressed() {
     assert_eq!(
         hints(&mut new_button(), [(false, 0)]),
-        [ServiceTiming::Idle]
+        [ServiceTiming::Forever]
     );
 }
 
@@ -34,7 +34,7 @@ fn while_the_button_is_down_the_hint_counts_down_to_the_next_hold() {
             delay(1),
             delay(200),
             delay(50),
-            ServiceTiming::Idle
+            ServiceTiming::Forever
         ]
     );
 }
@@ -44,7 +44,7 @@ fn after_a_click_the_hint_counts_down_to_its_report() {
     let calls = [(true, 0), (false, 100), (false, 200), (false, 400)];
     assert_eq!(
         hints(&mut new_button(), calls),
-        [delay(500), delay(300), delay(200), ServiceTiming::Idle]
+        [delay(500), delay(300), delay(200), ServiceTiming::Forever]
     );
 }
 
@@ -64,7 +64,7 @@ fn the_hint_for_several_buttons_is_the_min_of_theirs() {
         delay(1),
         delay(2),
         delay(u32::MAX),
-        ServiceTiming::Idle,
+        ServiceTiming::Forever,
     ];
     for (n, &sooner) in by_urgency.iter().enumerate() {
         for &later in &by_urgency[n..] {
