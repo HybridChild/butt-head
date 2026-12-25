@@ -10,16 +10,16 @@ Part 1 starts from the problem and works out the mechanism that solves it. Part 
 
 - [Part 1: The mechanism](#part-1-the-mechanism)
   - [The problem](#the-problem)
-  - [Waiting for an edge or a deadline](#waiting-for-an-edge-or-a-deadline)
-  - [When a call is late](#when-a-call-is-late)
+  - [What a button waits for](#what-a-button-waits-for)
   - [The timing hint](#the-timing-hint)
+  - [When a call is late](#when-a-call-is-late)
   - [Non-goals](#non-goals)
 - [Part 2: The decisions](#part-2-the-decisions)
   - [Priorities](#priorities)
   - [Time](#time)
   - [State](#state)
-  - [The hint](#the-hint)
   - [Events](#events)
+  - [The hint](#the-hint)
   - [Configuration](#configuration)
 
 ## Part 1: The mechanism
@@ -28,66 +28,76 @@ Part 1 starts from the problem and works out the mechanism that solves it. Part 
 
 Reading a button looks like one line of code: check whether the pin is low. That tells an application whether the button is down, but not what the person is doing with it:
 
-- **A click cannot be told from the start of a double click.** When the button comes up, a second press may still follow. The only way to know is to wait and see.
-- **A press can turn into a hold.** The button is down in both cases, and nothing on the pin changes at the moment a press has lasted long enough to be a hold.
-- **The device wants to sleep in between.** Nearly all of a button's life is spent waiting, but an application that sleeps until the pin changes misses the two moments above, because the pin does not change at either of them.
+- **A click cannot be told from the start of a double click.** When the button comes up, another press may still follow. The only way to know is to wait and see.
+- **A press can turn into a hold.** The button is down in both cases, and nothing on the pin changes at the moment it has been down long enough.
+- **The device wants to sleep in between.** An application that sleeps until the pin changes misses the two moments above, because the pin changes at neither of them.
+- **The device is sometimes busy.** If it looks at the button late, a hold can already be over, and the second of two separate clicks can look like the second half of a double click.
 
-All three come from the same thing: what a press means depends on time as well as on the pin.
+What a press means depends on time as well as on the pin, and an application that handles only the pin gets all four wrong. **butt-head** follows both.
 
-### Waiting for an edge or a deadline
+### What a button waits for
 
-At any moment, a button is in one of three states, and each waits for the pin to change, for a deadline to pass, or for whichever comes first:
+At any moment a button is in one of three states. Each waits for the button to change, and all but the first also for a deadline:
 
-| State | The button is | An edge means | The deadline means |
-|-------|---------------|---------------|--------------------|
+| State | The button is | A change is | The deadline means |
+|-------|---------------|-------------|--------------------|
 | Idle | up, with nothing to report | a press | there is none |
-| Pressed | down | a release | a hold, and then the next one |
-| Clicked | up after a click | another press of the same gesture | the clicks are over |
+| Pressed | down | a release | the press is a hold, or the hold repeats |
+| Clicked | up after a click | another press of the same gesture | no other press can follow, so the gesture is a click |
 
-The application passes the pin and the time to `update()`, which moves the button from state to state and reports each move as an event. Here is a double click, and then a press that is held, with a click timeout of 300 ms, a hold delay of 500 ms and a hold interval of 200 ms:
-
-```text
-  button  ____████████______████████_____________________
-  time        0      100    250    350            650
-  event     Press  Release Press  Release        Click, count 2
-  wait       500     300    500    300            until pressed
-
-  button  ____███████████████████████████████████________
-  time        0                  500      700    800
-  event     Press               Hold 0   Hold 1  Release
-  wait       500                 200      200    until pressed
-```
-
-A press that was reported as a hold is not a click as well, so its release ends the gesture. A press that follows a click and turns into a hold reports the clicks before it with the hold, which gives an application click-and-hold as a gesture of its own.
-
-### When a call is late
-
-A device is not always free when a deadline passes: it may be writing to flash, or updating a display. The button must not mean something else because of that, so one rule covers every call: **what was due before the button changed is reported before the change.**
-
-An interrupt can record a press at the moment it happens, but nothing outside marks the moment a gesture was over. Without the rule, a call that finds the button pressed again 900 ms after a click would take the two for a double click, and one that finds it released after 600 ms would take a hold for a click:
+The application passes whether the button is down, and the time, to `update()`. That takes the button from one state to the next, and returns each step as an event, with a hint that says how far away the deadline is. Here is a double click, with the default timing. All times are in milliseconds:
 
 ```text
-  button  ____████████____________________________________████████
-  time        0      100                   400            1000
-  call        ✓       ✓                    missed         ✓
-                                           click is due   reports the click, then the press
+  button   ███████___________███████__________________________________
+  time     0      100        250    350                  650
+  event    Press  Release    Press  Release              Click, count 2
+  hint     500    300        500    300                  Forever
 ```
 
-A call reports one event, so when two are due it reports the older one and leaves the change where it is. The hint asks for another call at once, and that call finds the button still different from what the state says.
+And here is a hold:
 
-**Holds that a late call missed are skipped.** One call reports one hold, and the next comes when it would have come anyway. Catching up instead would report them in a burst, and a volume that should have moved step by step would jump. The level of a hold counts the holds that were reported, so the first one always has level 0, and an application that starts something on it never misses the start.
+```text
+  button   █████████████████████████████████████████████████████████_______
+  time     0                                   500           700    800
+  event    Press                               Hold          Hold   Release
+  hint     500                                 200           200    Forever
+```
+
+A press that has become a hold is not a click any more, so its release ends the gesture. If clicks came before it, the hold carries their number, which makes click-and-hold a gesture of its own.
 
 ### The timing hint
 
-The last line of each diagram above is what lets the device sleep. Every call to `update()` returns how long nothing will happen unless the button changes, so an application can sleep until the pin wakes it or that time has passed. It then finds every event as soon as one that polls all the time.
+The hint is what lets the device sleep. Nothing happens before it has passed unless the button changes, so an application that sleeps until either of the two finds every event at the same millisecond as one that polls all the time.
+
+### When a call is late
+
+A device that is writing to flash or updating a display cannot call at the deadline. The gesture must not turn into another one because of that, so one rule covers every call: **what was due before the button changed is reported before the change.**
+
+Here the call at 400 ms never came, and a press is what wakes the device:
+
+```text
+  button   ███████________________________________________________________________████████______________
+  time     0      100                   400                                       1000
+  due                                   Click
+  call     Press  Release               (none)                                    Click, and in the next call Press
+```
+
+The call at 1000 ms finds two things: the click that was due at 400 ms, and the press. If it took the press first, the two clicks would become a double click. In the same way, a release that is found before the hold that was due would turn a long press into a click.
+
+A call reports one event, so it returns the click and leaves the press where it is. The hint asks for another call at once, and since the state still says that the button is up, that call finds the press.
+
+**Holds that a late call missed are skipped.** The call reports one hold, and the next comes when it would have come anyway. Reporting all of them would make a volume jump that should have moved step by step. The level counts the holds that were reported, so the first one always has level 0, and an application that starts something there never misses it.
+
+The rule covers late deadlines and not late changes. A press counts from the call that first sees it, because nothing tells the library that it began earlier.
 
 ### Non-goals
 
-**A feature belongs in butt-head only if moving it into the application would lose something.** Recognizing clicks and holds passes, because both need the time of the last edge and what came before it. These do not pass, and belong to the application:
+**A feature belongs in butt-head only if moving it into the application would lose something.** Clicks, holds and the hint pass, because the application would have to keep the same state and the same deadlines to work any of them out. These do not pass, and belong to the application:
 
-- **Reading the pin and keeping time.** Whether the button is pressed goes in as a `bool` and the time as a number, so a host test runs exactly the code the device runs. Which pin level means pressed is part of reading the pin: a button that pulls its pin low passes `pin.is_low()`.
-- **Debouncing.** How long contacts bounce is a property of the switch and its circuit, and filtering them before the call loses nothing.
-- **Gestures over several buttons.** Which buttons form a pair, and what pressing both means, is different in every application. `cancel_pending_click()` is the one thing the application cannot do from outside.
+- **Reading the pin and the clock.** Both go in as plain values, so a host test runs exactly the code the device runs. Which level means that the button is down is part of reading the pin: a button that pulls its pin low passes `pin.is_low()`.
+- **Debouncing.** How long the contacts bounce depends on the switch and its circuit, and filtering the pin before the call loses nothing. [FEATURES.md](FEATURES.md#debouncing) has a recipe for an application that sleeps and one for an application that polls.
+- **Combinations of buttons.** Which buttons belong together, and what pressing them together means, is different in every application. The time of each press is all it takes to decide, and the application has that. The one thing it cannot do from outside is to stop a click that has not been reported yet, so there is [`cancel_pending_click()`](FEATURES.md#combinations-of-buttons).
+- **Questions about the button**, such as whether it is down and since when. The application passed both in, or learned them from the events.
 
 ## Part 2: The decisions
 
@@ -95,46 +105,51 @@ The last line of each diagram above is what lets the device sleep. Every call to
 
 When two good properties pull against each other, the higher one wins. Where that has a price, the entry names it.
 
-1. **The device does what the person pressing the button expects.** The price is that a click is reported late, once a second press can no longer follow.
-2. **The crate has as few concepts as a button needs.** The price is that the application debounces, and combines buttons, itself.
-3. **A broken setting fails to compile, and nothing after it can fail.** The configuration is checked where it is built, and `update()` returns an event and a hint in every state.
-4. **The cost of `update()` is bounded and low on the smallest target.** Nothing in it depends on how late the call is. The price is that a call reports at most one event, so an application may have to call twice.
-5. **Flash and RAM are spent on the properties above.**
+1. **The device does what the person pressing the button expects.** A double click is never two single clicks, a hold is never a click, and neither depends on how punctual the device is. The price is that a click is reported only once no other can follow.
+2. **The crate has as few concepts as a button needs.** There is one call, with four events and three hints. The price is that the application debounces, and combines buttons, itself.
+3. **A broken setting fails to compile, and nothing after it can fail.** The [configuration](#configuration) is checked where it is built, and `update()` has a defined result for every input.
+4. **The cost of `update()` is bounded, and low without a divide instruction.** It does not depend on how late the call is. The price is that a call reports at most one event, so two that are due take two calls.
+5. **Flash and RAM are spent on the properties above.** They are measured in [`reports/`](../reports/binary_report.md), never estimated.
 
 ### Time
 
-**A clock reading is a `u64` of milliseconds, passed in as `now`, and a duration is a `u32` of milliseconds.** The library holds no clock, so a test passes plain numbers, and one reading can serve every button in the same pass of the main loop. Milliseconds are far finer than a finger, and the `_ms` names say which unit a number is in.
+**A clock reading is a `u64` of milliseconds, passed in as `now`, and a duration is a `u32` of milliseconds.** The library holds no clock, so a button can live in a `static`, a test passes plain numbers, and one reading serves every button in a pass of the main loop. Milliseconds are finer than any finger, and the names of all durations end in `_ms`, so nothing has to be wrapped in a type of its own.
 
-**A button keeps the lower 32 bits of each reading.** Only differences between readings matter, and a 32-bit difference is right for 49.7 days, while no state that keeps a time lasts longer than a finger on a button or a click timeout. This brings a button down to 16 bytes on a 32-bit target. It also means that a clock may wrap at any time: a 32-bit millisecond counter cast to `u64` wraps every 49.7 days, and no gesture notices.
+**A button keeps the lower 32 bits of each reading.** Only the difference between two readings matters, and in 32 bits that is right for 49.7 days. This has two consequences:
 
-**`now` must not step back.** The library would see a wait of almost 49.7 days, and report a click or a hold at once.
+- A button takes [16 bytes of RAM](../reports/binary_report.md) on a 32-bit target.
+- A 32-bit millisecond counter cast to `u64` wraps every 49.7 days, and a gesture that is under way comes out right. The price is that a button held for longer than that reports a `duration_ms` that has started over from 0.
 
-**Never make time generic.** A trait for instants and durations looks portable, but every comparison is in milliseconds, so the trait only adds a conversion. It would put a type parameter on every type in the crate, and make each application wrap its platform's time types, because it owns neither them nor the trait.
+**A clock that steps back ends the wait.** The difference wraps to nearly 49.7 days, so the click or the hold that was pending is reported at once. Every difference has a defined result, and no value of `now` can make a call panic.
+
+**Never make time generic.** A trait for instants and durations looks portable, but every comparison is in milliseconds, so it only adds a conversion. It would put a type parameter on every type in the crate, and each application would have to wrap its platform's time types to implement the trait for them. A `const fn` cannot call a trait method either, so no configuration that converts its durations could be a `static`.
 
 ### State
 
-**One enum holds everything that changes.** Each state carries the times and counts that are valid in it, so none can be stale, and whether the button was down at the last call is the state itself.
+**One enum holds everything that changes.** Each state carries only the times and counts that mean something in it, so none can be stale. Whether the button was down at the last call is not stored beside it, because the state says so. That is also what makes a change that was left for the next call come up again by itself.
 
-**One function says what a state waits for.** `wait()` returns since when and for how long. Whether something is due, how late the call is and what the hint says all follow from those two numbers, so they cannot disagree.
-
-### The hint
-
-**The hint is a schedule, not a status.** `ServiceTiming` says when to call again and nothing about what the button is doing. Its variants are ordered by urgency, so the hint for several buttons is the `min` of theirs.
-
-**A call at once is not a delay of 0.** A timer set to 0 goes off at once on some hardware and never on other, so `Delay` holds a `NonZeroU32` and `Immediate` is a variant of its own. The price is a third case in every application.
+**One function says what a state waits for.** `wait()` returns since when and for how long. Whether something is due, how late the call is and what the hint says all follow from those two numbers, so they cannot contradict each other.
 
 ### Events
 
-**A press and a release are reported at once, and a click once it is certain.** An application that lights an LED while the button is down can act on the first two, and one that only wants clicks can ignore them.
+**`Press` and `Release` come at once, and `Click` when it is certain.** Feedback such as an LED has to follow the finger, while an action has to wait until it is clear which one was meant.
 
-**A cap on the clicks makes the last one certain sooner.** With `max_click_count` at 1, no second click can follow, so the click is reported without waiting for the timeout.
+**Never report a click before it is certain.** Reporting a single click at once and correcting it to a double click later would feel faster, but the application would already have acted on the first. An application that has no double click sets a `max_click_count` of 1, and then its clicks are certain at once.
 
-**A hold repeats.** The first event starts a long press, and the ones after it drive a value that keeps changing while the button is down, such as a volume.
+**A gesture without a maximum click count ends at 255 clicks.** Not setting one is the same as setting 255, so the count always fits a `u8` and there is no second case to handle.
+
+**A hold repeats**, because the application would otherwise need a timer of its own to keep changing a value while the button is down. One that acts once matches on level 0.
+
+### The hint
+
+**The hint is a schedule, not a status.** `ServiceTiming` only says when to call again. What the button is doing is told by the events. The variants are ordered by urgency, so the hint for several buttons is the `min` of theirs.
+
+**`Immediate` is not a delay of 0.** On some hardware a timer that is set to 0 never goes off, and the device would sleep through the event. `Delay` therefore holds a `NonZeroU32`. The price is a third case in every application.
 
 ### Configuration
 
-**The configuration is a `&'static Config`.** It sits in flash and any number of buttons share it, so a button holds only the reference and its runtime state.
+**The configuration is a `&'static Config`.** It sits in flash and any number of buttons share it, so a button holds only the reference and its state.
 
-**Only building a configuration can fail.** Its settings are checked where they are given, which in a `static` is at compile time, and it cannot change afterwards. `ButtHead::new` is therefore `const` and infallible, so a button can itself be a `static`.
+**Only building a configuration can fail.** Each setting is checked where it is given, which in a `static` is at compile time, and it cannot change afterwards. `ButtHead::new` is therefore `const` and infallible, so a button can itself be a `static`.
 
-**A chain of methods, not a struct literal.** Three of the settings are durations of the same type, and a method for each keeps them from being swapped. A configuration names only the settings that differ from the defaults.
+**A chain of methods, not a struct literal.** Three of the settings are durations, and a method for each keeps them from being swapped. A configuration names only the settings that differ from the defaults, which suit most devices: 300 ms between clicks, 500 ms to a hold and 200 ms between repeats.

@@ -97,3 +97,13 @@ fn the_level_of_a_hold_stops_at_255() {
     let reported = events(&mut new_button(), &calls);
     assert!(reported[1..].iter().map(|&(_, event)| event).eq(expected));
 }
+
+#[test]
+fn the_duration_of_a_press_starts_over_after_2_to_the_32_milliseconds() {
+    let release = (1 << 32) + 100;
+    let calls = [(true, 0), (true, release), (false, release)];
+    assert_eq!(
+        events(&mut new_button(), &calls)[1..],
+        [(release, Event::Release { duration_ms: 100 })]
+    );
+}
