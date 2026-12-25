@@ -19,6 +19,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   let result = button.update(pin.is_high(), millis());
   ```
 
+- **`update()` takes whether the button is pressed** instead of its pin level, and `Config::active_low` is removed.
+
+  ```rust
+  // Before, with `active_low: true`
+  button.update(pin.is_high(), now);
+  // After
+  button.update(pin.is_low(), now);
+  ```
+
 ### Added
 
 - `rust-version` in `Cargo.toml`: the crate needs Rust 1.85 or later.

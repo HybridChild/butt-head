@@ -11,10 +11,10 @@ A `no_std` Rust library for processing button inputs in embedded systems. Transf
 
 ## What You Get
 
-Feed in a pin state and the time in milliseconds. Get back a structured event and a hint for when to call again.
+Feed in whether the button is pressed and the time in milliseconds. Get back a structured event and a hint for when to call again.
 
 ```rust
-let result = button.update(pin.is_high(), now());
+let result = button.update(pin.is_low(), now());
 
 match result.event {
     Some(Event::Click { count: 1 })                   => single_click(),
@@ -46,7 +46,6 @@ See [`examples/stm32f0-embassy`](examples/stm32f0-embassy/) (`dual_button` binar
 
 ```rust
 static CONFIG: Config = Config {
-    active_low: true,         // pin low = pressed
     click_timeout_ms: 300,    // multi-click window
     hold_delay_ms: 500,       // time until first Hold fires
     hold_interval_ms: 200,    // time between subsequent Holds

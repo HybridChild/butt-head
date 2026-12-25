@@ -1,9 +1,6 @@
 /// Configuration for a `ButtHead` instance. Every duration is in milliseconds.
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct Config {
-    /// Input polarity (true = pin low means pressed).
-    pub active_low: bool,
-
     /// Maximum gap between clicks to count as multi-click.
     pub click_timeout_ms: u32,
 

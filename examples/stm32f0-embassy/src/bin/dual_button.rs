@@ -70,7 +70,6 @@ const DEBOUNCE_B: Duration = Duration::from_millis(10);
 // ---------------------------------------------------------------------------
 
 static BUTTON_CONFIG: Config = Config {
-    active_low: true,
     click_timeout_ms: 120,
     hold_delay_ms: 500,
     hold_interval_ms: 300,
@@ -97,7 +96,7 @@ async fn button_a_task(mut button: ExtiInput<'static>) {
     let mut bh: ButtHead = ButtHead::new(&BUTTON_CONFIG);
 
     loop {
-        let result = bh.update(button.is_high(), Instant::now().as_millis());
+        let result = bh.update(button.is_low(), Instant::now().as_millis());
 
         match result.event {
             Some(Event::Press { at }) => {
@@ -149,7 +148,7 @@ async fn button_b_task(mut button: ExtiInput<'static>) {
     let mut bh: ButtHead = ButtHead::new(&BUTTON_CONFIG);
 
     loop {
-        let result = bh.update(button.is_high(), Instant::now().as_millis());
+        let result = bh.update(button.is_low(), Instant::now().as_millis());
 
         match result.event {
             Some(Event::Press { at }) => {

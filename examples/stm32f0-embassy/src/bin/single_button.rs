@@ -18,7 +18,6 @@ use butt_head::{ButtHead, Config, Event, ServiceTiming};
 // --- Config ---
 
 static CONFIG: Config = Config {
-    active_low: true,
     click_timeout_ms: 120,
     hold_delay_ms: 500,
     hold_interval_ms: 300,
@@ -45,7 +44,7 @@ async fn main(_spawner: Spawner) {
     info!("Ready — press the user button (PC13)");
 
     loop {
-        let result = butt_head.update(button.is_high(), Instant::now().as_millis());
+        let result = butt_head.update(button.is_low(), Instant::now().as_millis());
 
         if let Some(event) = result.event {
             info!("{:?}", event);

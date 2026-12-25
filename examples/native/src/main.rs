@@ -12,7 +12,6 @@ use crossterm::terminal;
 // --- Config ---
 
 static CONFIG: Config = Config {
-    active_low: false,
     click_timeout_ms: 120,
     hold_delay_ms: 500,
     hold_interval_ms: 300,
