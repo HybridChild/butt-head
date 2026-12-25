@@ -69,7 +69,7 @@ fn press_emits_press_event() {
 
     let result = button.update(true, 0);
 
-    assert_eq!(result.event, Some(Event::Press { at: 0 }));
+    assert_eq!(result.event, Some(Event::Press));
 }
 
 #[test]

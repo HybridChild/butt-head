@@ -76,7 +76,7 @@ impl StateMachine {
                         hold_level: 0,
                     };
                     (
-                        Some(Event::Press { at: now }),
+                        Some(Event::Press),
                         ServiceTiming::Delay(self.config.hold_delay_ms),
                     )
                 }
@@ -170,7 +170,7 @@ impl StateMachine {
                         hold_level: 0,
                     };
                     (
-                        Some(Event::Press { at: now }),
+                        Some(Event::Press),
                         ServiceTiming::Delay(self.config.hold_delay_ms),
                     )
                 }

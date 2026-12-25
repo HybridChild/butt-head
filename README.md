@@ -21,7 +21,7 @@ match result.event {
     Some(Event::Click { count: 2 })                   => double_click(),
     Some(Event::Hold { clicks_before: 0, level: 0 })  => hold_started(),
     Some(Event::Hold { clicks_before: 1, .. })        => click_then_hold(),
-    Some(Event::Press { .. })                         => led_on(),
+    Some(Event::Press)                                => led_on(),
     Some(Event::Release { .. })             => led_off(),
     _ => {}
 }
@@ -35,7 +35,6 @@ Match on exactly the gestures you care about and ignore the rest. All gesture se
 
 For multi-button combos, the library provides a set of coordination primitives:
 
-- `Event::Press { at }` carries the press timestamp, letting you compare press times across buttons to detect simultaneous presses.
 - `Event::Release { click_follows, .. }` tells you whether a `Click` event will follow, so you can decide whether to suppress it (e.g. when the release was part of a combo).
 - `cancel_pending_click()` cancels the pending `Click` when called from a `Release { click_follows: true }` handler — transitions the state machine back to `Idle` with no click emitted.
 - `is_pressed()` and `pressed_duration_ms(now)` let you query button state directly at any time without waiting for an event.
@@ -67,7 +66,7 @@ Config lives as a `&'static` reference — zero runtime overhead, sits in flash 
 
 | Event | When it fires |
 | ----- | ------------- |
-| `Press { at }` | Immediately on every press edge; `at` is the timestamp of the press |
+| `Press` | Immediately on every press edge |
 | `Release { duration_ms, click_follows }` | Immediately on every release edge; `click_follows` is `true` when a `Click` event will follow (i.e. no hold was emitted), `false` on a hold-release |
 | `Click { count }` | After `click_timeout_ms` with no further press, or immediately when `max_click_count` is reached; `count` reflects multi-clicks |
 | `Hold { clicks_before, level }` | Repeatedly while held; `level` increments on each repeat |

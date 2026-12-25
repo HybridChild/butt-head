@@ -96,11 +96,12 @@ async fn button_a_task(mut button: ExtiInput<'static>) {
     let mut bh: ButtHead = ButtHead::new(&BUTTON_CONFIG);
 
     loop {
-        let result = bh.update(button.is_low(), Instant::now().as_millis());
+        let now = Instant::now().as_millis();
+        let result = bh.update(button.is_low(), now);
 
         match result.event {
-            Some(Event::Press { at }) => {
-                let at = at as u32;
+            Some(Event::Press) => {
+                let at = now as u32;
                 BUTTON_A_PRESS_MS.store(at, Ordering::Relaxed);
                 let other = BUTTON_B_PRESS_MS.load(Ordering::Relaxed);
                 if other != u32::MAX && at.abs_diff(other) <= COMBO_WINDOW_MS {
@@ -148,11 +149,12 @@ async fn button_b_task(mut button: ExtiInput<'static>) {
     let mut bh: ButtHead = ButtHead::new(&BUTTON_CONFIG);
 
     loop {
-        let result = bh.update(button.is_low(), Instant::now().as_millis());
+        let now = Instant::now().as_millis();
+        let result = bh.update(button.is_low(), now);
 
         match result.event {
-            Some(Event::Press { at }) => {
-                let at = at as u32;
+            Some(Event::Press) => {
+                let at = now as u32;
                 BUTTON_B_PRESS_MS.store(at, Ordering::Relaxed);
                 let other = BUTTON_A_PRESS_MS.load(Ordering::Relaxed);
                 if other != u32::MAX && at.abs_diff(other) <= COMBO_WINDOW_MS {
