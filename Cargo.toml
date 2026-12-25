@@ -2,6 +2,7 @@
 name = "butt-head"
 version = "0.2.0"
 edition = "2024"
+rust-version = "1.85"
 authors = ["Esben Dueholm Nørgaard"]
 license = "MIT OR Apache-2.0"
 description = "A no_std button input processing library for embedded systems"
