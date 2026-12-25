@@ -65,7 +65,7 @@ The last line of each diagram is what lets the device sleep. Every call to `upda
 
 **A feature belongs in butt-head only if moving it into the application would lose something.** Recognizing clicks and holds passes, because both need the time of the last edge and what came before it. These do not pass, and belong to the application:
 
-- **Reading the pin and keeping time.** The pin goes in as a `bool` and the time as a number, so a host test runs exactly the code the device runs.
+- **Reading the pin and keeping time.** Whether the button is pressed goes in as a `bool` and the time as a number, so a host test runs exactly the code the device runs. Which pin level means pressed is part of reading the pin: a button that pulls its pin low passes `pin.is_low()`.
 - **Debouncing.** How long contacts bounce is a property of the switch and its circuit, and filtering them before the call loses nothing.
 - **Gestures over several buttons.** Which buttons form a pair, and what pressing both means, is different in every application. `cancel_pending_click()` is the one thing the application cannot do from outside.
 

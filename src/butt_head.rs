@@ -20,7 +20,6 @@ pub struct UpdateResult {
 pub struct ButtHead {
     prev_input: bool,
     state_machine: StateMachine,
-    config: &'static Config,
 }
 
 impl ButtHead {
@@ -29,7 +28,6 @@ impl ButtHead {
         Self {
             prev_input: false,
             state_machine: StateMachine::new(config),
-            config,
         }
     }
 
@@ -66,19 +64,13 @@ impl ButtHead {
 
     /// Advances the state machine.
     ///
-    /// `is_pressed` is the raw pin state (before active-low inversion).
-    /// `now` is the clock reading in milliseconds, and any value is accepted. Returns the resulting event and the
+    /// `pressed` is whether the button is down, which for a button that pulls its
+    /// pin low is `pin.is_low()`. `now` is the clock reading in milliseconds, and any value is accepted. Returns the resulting event and the
     /// recommended time for the next call.
-    pub fn update(&mut self, is_pressed: bool, now: u64) -> UpdateResult {
-        let input = if self.config.active_low {
-            !is_pressed
-        } else {
-            is_pressed
-        };
-
-        let edge = if input != self.prev_input {
-            self.prev_input = input;
-            Some(if input { Edge::Press } else { Edge::Release })
+    pub fn update(&mut self, pressed: bool, now: u64) -> UpdateResult {
+        let edge = if pressed != self.prev_input {
+            self.prev_input = pressed;
+            Some(if pressed { Edge::Press } else { Edge::Release })
         } else {
             None
         };

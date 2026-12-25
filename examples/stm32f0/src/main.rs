@@ -31,7 +31,6 @@ fn now() -> u64 {
 // --- Config ---
 
 static CONFIG: Config = Config {
-    active_low: false,
     click_timeout_ms: 120,
     hold_delay_ms: 500,
     hold_interval_ms: 300,
@@ -66,7 +65,6 @@ fn main() -> ! {
     let mut led = cortex_m::interrupt::free(|cs| gpioa.pa5.into_push_pull_output(cs));
 
     // PC13 — user button (active low, internal pull-up)
-    // is_low() returns true when button is pressed, which we pass directly as is_pressed.
     let button = cortex_m::interrupt::free(|cs| gpioc.pc13.into_pull_up_input(cs));
 
     let mut butt_head = ButtHead::new(&CONFIG);
@@ -74,8 +72,8 @@ fn main() -> ! {
     rprintln!("Ready — press the user button (PC13)");
 
     loop {
-        let is_pressed = button.is_low().unwrap_or(false);
-        let result = butt_head.update(is_pressed, now());
+        let pressed = button.is_low().unwrap_or(false);
+        let result = butt_head.update(pressed, now());
 
         if let Some(event) = result.event {
             rprintln!("{:?}", event);

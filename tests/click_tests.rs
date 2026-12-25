@@ -48,7 +48,6 @@ fn cancel_pending_click_allows_fresh_click_after_cancellation() {
 // --- max_click_count configs ---
 
 static MAX_1_CONFIG: Config = Config {
-    active_low: false,
     click_timeout_ms: 300,
     hold_delay_ms: 500,
     hold_interval_ms: 200,
@@ -56,19 +55,10 @@ static MAX_1_CONFIG: Config = Config {
 };
 
 static MAX_2_CONFIG: Config = Config {
-    active_low: false,
     click_timeout_ms: 300,
     hold_delay_ms: 500,
     hold_interval_ms: 200,
     max_click_count: Some(2),
-};
-
-static ACTIVE_LOW_CONFIG: Config = Config {
-    active_low: true,
-    click_timeout_ms: 300,
-    hold_delay_ms: 500,
-    hold_interval_ms: 200,
-    max_click_count: None,
 };
 
 // --- Single click ---
@@ -238,34 +228,6 @@ fn remaining_time_decreases_as_time_advances_in_wait_for_multi_click() {
     assert_eq!(
         result.next_service,
         ServiceTiming::Delay(CONFIG.click_timeout_ms - 100)
-    );
-}
-
-// --- Active low ---
-
-#[test]
-fn active_low_treats_low_signal_as_pressed() {
-    let mut button = ButtHead::new(&ACTIVE_LOW_CONFIG);
-
-    // With active_low, false = pressed
-    let result = button.update(false, 0);
-
-    assert_eq!(result.event, Some(Event::Press { at: 0 }));
-}
-
-#[test]
-fn active_low_treats_high_signal_as_released() {
-    let mut button = ButtHead::new(&ACTIVE_LOW_CONFIG);
-    button.update(false, 0); // press (active low)
-
-    let result = button.update(true, 100); // release
-
-    assert_eq!(
-        result.event,
-        Some(Event::Release {
-            duration_ms: 100,
-            click_follows: true,
-        })
     );
 }
 
