@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-25
+
 ### Breaking
 
 - **Time is a `u64` of milliseconds**, passed as `now`, and durations are `u32` milliseconds with names in `_ms`. `TimeInstant` and `TimeDuration` are removed, and so are the type parameters of `ButtHead`, `Config`, `Event`, `ServiceTiming` and `UpdateResult`.
@@ -197,6 +199,7 @@ Initial public release.
 - `no_std` by default; verified on `thumbv6m-none-eabi` and `thumbv7em-none-eabihf`
 - Examples: native (`std::time`), STM32 bare-metal (SysTick), STM32 Embassy
 
-[Unreleased]: https://github.com/HybridChild/butt-head/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/HybridChild/butt-head/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/HybridChild/butt-head/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/HybridChild/butt-head/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/HybridChild/butt-head/releases/tag/v0.1.0
