@@ -2,19 +2,26 @@ version: 2
 updates:
   # Cargo dependencies
   - package-ecosystem: "cargo"
-    directory: "/"
+    directories:
+      - "/"
+      - "/examples/native"
+      - "/examples/stm32f0"
+      - "/examples/stm32f0-embassy"
+      - "/tools/binary-analyzer/test-binary"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 10
-    reviewers:
-      - "HybridChild"
     labels:
       - "dependencies"
-      - "rust"
     commit-message:
       prefix: "deps"
       include: "scope"
     groups:
+      # Embassy crates depend on each other, so they update together.
+      # A dependency joins the first group it matches, so this one comes first.
+      embassy:
+        patterns:
+          - "embassy-*"
       # Group minor and patch updates together
       dependencies:
         patterns:
@@ -29,11 +36,12 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
-    reviewers:
-      - "HybridChild"
     labels:
       - "dependencies"
-      - "github-actions"
+      - "github_actions"
     commit-message:
       prefix: "ci"
       include: "scope"
+    ignore:
+      # Pinned to `rust-version` in Cargo.toml by the MSRV job; every other job uses `stable`
+      - dependency-name: "dtolnay/rust-toolchain"
