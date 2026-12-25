@@ -86,13 +86,16 @@ fn a_call_that_finds_two_events_due_asks_to_be_called_again_at_once() {
 }
 
 #[test]
-fn a_late_hold_does_not_delay_the_next_one() {
-    let mut button = new_button();
-    events(&mut button, &[(true, 0)]);
+fn however_late_a_hold_is_reported_the_next_one_comes_at_its_normal_time() {
+    // Due every 200 ms from 500 ms on.
+    for late in 0..2000 {
+        let mut button = new_button();
+        events(&mut button, &[(true, 0)]);
 
-    assert_eq!(button.update(true, 550).next_service, delay(150));
-    assert_eq!(button.update(true, 699).event, None);
-    assert!(button.update(true, 700).event.is_some());
+        let result = button.update(true, 500 + u64::from(late));
+        assert!(matches!(result.event, Some(Event::Hold { level: 0, .. })));
+        assert_eq!(result.next_service, delay(200 - late % 200));
+    }
 }
 
 #[test]
