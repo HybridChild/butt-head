@@ -11,11 +11,13 @@ Part 1 starts from the problem and works out the mechanism that solves it. Part 
 - [Part 1: The mechanism](#part-1-the-mechanism)
   - [The problem](#the-problem)
   - [Waiting for an edge or a deadline](#waiting-for-an-edge-or-a-deadline)
+  - [When a call is late](#when-a-call-is-late)
   - [The timing hint](#the-timing-hint)
   - [Non-goals](#non-goals)
 - [Part 2: The decisions](#part-2-the-decisions)
   - [Priorities](#priorities)
   - [Time](#time)
+  - [State](#state)
   - [Events](#events)
   - [Configuration](#configuration)
 
@@ -39,7 +41,7 @@ At any moment, a button is in one of three states, and each waits for the pin to
 |-------|---------------|---------------|--------------------|
 | Idle | up, with nothing to report | a press | there is none |
 | Pressed | down | a release | a hold, and then the next one |
-| Waiting | up after a click | another press of the same gesture | the clicks are over |
+| Clicked | up after a click | another press of the same gesture | the clicks are over |
 
 The application passes the pin and the time to `update()`, which moves the button from state to state and reports each move as an event. Here is a double click, and then a press that is held, with a click timeout of 300 ms, a hold delay of 500 ms and a hold interval of 200 ms:
 
@@ -57,9 +59,26 @@ The application passes the pin and the time to `update()`, which moves the butto
 
 A press that was reported as a hold is not a click as well, so its release ends the gesture. A press that follows a click and turns into a hold reports the clicks before it with the hold, which gives an application click-and-hold as a gesture of its own.
 
+### When a call is late
+
+A device is not always free when a deadline passes: it may be writing to flash, or updating a display. The button must not mean something else because of that, so one rule covers every call: **what was due before the button changed is reported before the change.**
+
+An interrupt can record a press at the moment it happens, but nothing outside marks the moment a gesture was over. Without the rule, a call that finds the button pressed again 900 ms after a click would take the two for a double click, and one that finds it released after 600 ms would take a hold for a click:
+
+```text
+  button  ____████████____________________________________████████
+  time        0      100                   400            1000
+  call        ✓       ✓                    missed         ✓
+                                           click is due   reports the click, then the press
+```
+
+A call reports one event, so when two are due it reports the older one and leaves the change where it is. The hint asks for another call at once, and that call finds the button still different from what the state says.
+
+**Holds that a late call missed are skipped.** One call reports one hold, and the next comes when it would have come anyway. Catching up instead would report them in a burst, and a volume that should have moved step by step would jump. The level of a hold counts the holds that were reported, so the first one always has level 0, and an application that starts something on it never misses the start.
+
 ### The timing hint
 
-The last line of each diagram is what lets the device sleep. Every call to `update()` returns how long nothing will happen unless the pin changes, so the application can sleep until the pin changes or that time has passed.
+The last line of each diagram above is what lets the device sleep. Every call to `update()` returns how long nothing will happen unless the pin changes, so the application can sleep until the pin changes or that time has passed.
 
 ### Non-goals
 
@@ -78,16 +97,24 @@ When two good properties pull against each other, the higher one wins. Where tha
 1. **The device does what the person pressing the button expects.** The price is that a click is reported late, once a second press can no longer follow.
 2. **The crate has as few concepts as a button needs.** The price is that the application debounces, and combines buttons, itself.
 3. **A broken setting fails to compile, and nothing after it can fail.** The configuration is checked where it is built, and `update()` returns an event and a hint in every state.
-4. **The cost of `update()` is bounded and low on the smallest target.** The price is that a call reports at most one event.
+4. **The cost of `update()` is bounded and low on the smallest target.** Nothing in it depends on how late the call is. The price is that a call reports at most one event, so an application may have to call twice.
 5. **Flash and RAM are spent on the properties above.**
 
 ### Time
 
 **A clock reading is a `u64` of milliseconds, passed in as `now`, and a duration is a `u32` of milliseconds.** The library holds no clock, so a test passes plain numbers, and one reading can serve every button in the same pass of the main loop. Milliseconds are far finer than a finger, and the `_ms` names say which unit a number is in.
 
-**Clock arithmetic wraps**, so no value of `now` can make a call panic.
+**A button keeps the lower 32 bits of each reading.** Only differences between readings matter, and a 32-bit difference is right for 49.7 days, while no state that keeps a time lasts longer than a finger on a button or a click timeout. This brings a button down to 16 bytes on a 32-bit target. It also means that a clock may wrap at any time: a 32-bit millisecond counter cast to `u64` wraps every 49.7 days, and no gesture notices.
+
+**`now` must not step back.** The library would see a wait of almost 49.7 days, and report a click or a hold at once.
 
 **Never make time generic.** A trait for instants and durations looks portable, but every comparison is in milliseconds, so the trait only adds a conversion. It would put a type parameter on every type in the crate, and make each application wrap its platform's time types, because it owns neither them nor the trait.
+
+### State
+
+**One enum holds everything that changes.** Each state carries the times and counts that are valid in it, so none can be stale, and whether the button was down at the last call is the state itself.
+
+**One function says what a state waits for.** `wait()` returns since when and for how long. Whether something is due, how late the call is and what the hint says all follow from those two numbers, so they cannot disagree.
 
 ### Events
 

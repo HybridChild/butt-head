@@ -18,7 +18,5 @@ pub use service_timing::ServiceTiming;
 mod config;
 pub use config::Config;
 
-mod state_machine;
-
 mod butt_head;
 pub use butt_head::{ButtHead, UpdateResult};

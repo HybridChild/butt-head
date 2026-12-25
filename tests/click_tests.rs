@@ -1,273 +1,209 @@
 mod common;
 
 use butt_head::{ButtHead, Config, Event, ServiceTiming};
-use common::new_button;
+use common::{CONFIG, events, new_button};
 
-// --- cancel_pending_click ---
+static MAX_1: Config = Config::new().max_click_count(1);
+static MAX_2: Config = Config::new().max_click_count(2);
 
-#[test]
-fn cancel_pending_click_suppresses_click_after_release() {
-    let mut button = ButtHead::new(&MAX_1_CONFIG);
-    button.update(true, 0);
-    button.update(false, 100); // Release → WaitForMultiClick, Immediate
+/// `count` clicks of 50 ms, 50 ms apart, from `start` on.
+fn clicks(start: u64, count: u64) -> Vec<(bool, u64)> {
+    (0..count)
+        .flat_map(|n| [(true, start + 100 * n), (false, start + 100 * n + 50)])
+        .collect()
+}
 
-    let cancelled = button.cancel_pending_click();
-
-    assert!(cancelled);
-    // Next update should return None, not Click
-    let result = button.update(false, 101);
-    assert_eq!(result.event, None);
-    assert_eq!(result.next_service, ServiceTiming::Idle);
+/// The clicks reported while `calls` are made.
+fn reported_clicks(button: &mut ButtHead, calls: &[(bool, u64)]) -> Vec<(u64, u8)> {
+    events(button, calls)
+        .into_iter()
+        .filter_map(|(now, event)| match event {
+            Event::Click { count } => Some((now, count)),
+            _ => None,
+        })
+        .collect()
 }
 
 #[test]
-fn cancel_pending_click_returns_false_when_not_waiting() {
+fn a_click_is_reported_once_no_other_press_can_follow() {
+    let calls = [(true, 0), (false, 100), (false, 399), (false, 400)];
+    assert_eq!(
+        events(&mut new_button(), &calls),
+        [
+            (0, Event::Press),
+            (100, Event::Release { duration_ms: 100 }),
+            (400, Event::Click { count: 1 }),
+        ]
+    );
+}
+
+#[test]
+fn clicks_in_a_row_are_reported_as_one_click_with_their_count() {
+    for count in 1..=5 {
+        let mut calls = clicks(0, count);
+        calls.push((false, 5000));
+        assert_eq!(
+            reported_clicks(&mut new_button(), &calls),
+            [(5000, count as u8)]
+        );
+    }
+}
+
+#[test]
+fn a_press_just_before_the_click_timeout_is_part_of_the_gesture() {
+    let calls = [(true, 0), (false, 100), (true, 399), (false, 500)];
     let mut button = new_button();
-    // Not yet pressed — nothing to cancel
+    assert_eq!(reported_clicks(&mut button, &calls), []);
+    // The timeout starts over at the second release.
+    assert_eq!(
+        reported_clicks(&mut button, &[(false, 799), (false, 800)]),
+        [(800, 2)]
+    );
+}
+
+#[test]
+fn a_press_at_the_click_timeout_starts_a_new_gesture() {
+    let calls = [(true, 0), (false, 100), (true, 400), (true, 400)];
+    assert_eq!(
+        events(&mut new_button(), &calls)[2..],
+        [(400, Event::Click { count: 1 }), (400, Event::Press)]
+    );
+}
+
+#[test]
+fn a_press_just_short_of_the_hold_delay_is_a_click() {
+    let calls = [(true, 0), (false, 499), (false, 799)];
+    assert_eq!(reported_clicks(&mut new_button(), &calls), [(799, 1)]);
+}
+
+#[test]
+fn a_button_that_is_down_at_the_first_call_is_pressed_from_then_on() {
+    let hold = Event::Hold {
+        clicks_before: 0,
+        level: 0,
+    };
+    assert_eq!(
+        events(
+            &mut new_button(),
+            &[(true, 9000), (true, 9499), (true, 9500)]
+        ),
+        [(9000, Event::Press), (9500, hold)]
+    );
+}
+
+#[test]
+fn a_gesture_without_a_maximum_click_count_ends_at_255_clicks() {
+    let mut calls = clicks(0, 255);
+    calls.push((false, 25_450));
+    calls.extend(clicks(25_500, 2));
+    calls.push((false, 30_000));
+    assert_eq!(
+        reported_clicks(&mut new_button(), &calls),
+        [(25_450, 255), (30_000, 2)]
+    );
+}
+
+#[test]
+fn a_gesture_comes_out_the_same_while_the_clock_wraps() {
+    // A double click, then a click and a hold of 1000 ms.
+    let calls = [
+        (true, 0),
+        (false, 100),
+        (true, 200),
+        (false, 300),
+        (false, 600),
+        (true, 700),
+        (false, 800),
+        (true, 900),
+        (true, 1400),
+        (true, 1600),
+        (true, 1800),
+        (false, 1900),
+    ];
+    let without_times = |clock: &dyn Fn(u64) -> u64| {
+        let calls = calls.map(|(pressed, now)| (pressed, clock(now)));
+        let events = events(&mut new_button(), &calls).into_iter();
+        events.map(|(_, event)| event).collect::<Vec<_>>()
+    };
+
+    let expected = without_times(&|now| now);
+    assert_eq!(expected.len(), 12);
+    for before_wrap in (0..2000).step_by(50) {
+        let wide = |now: u64| now.wrapping_sub(before_wrap);
+        assert_eq!(without_times(&wide), expected);
+
+        // A 32-bit counter cast to `u64`.
+        let narrow = |now: u64| u64::from(wide(now) as u32);
+        assert_eq!(without_times(&narrow), expected);
+    }
+}
+
+#[test]
+fn a_maximum_click_count_of_1_reports_every_click_at_once() {
+    let mut button = ButtHead::new(&MAX_1);
+    assert_eq!(
+        reported_clicks(&mut button, &[(true, 0), (false, 100), (false, 100)]),
+        [(100, 1)]
+    );
+}
+
+#[test]
+fn a_maximum_click_count_of_2_reports_a_double_click_at_once() {
+    let mut calls = clicks(0, 2);
+    calls.push((false, 150));
+    assert_eq!(
+        reported_clicks(&mut ButtHead::new(&MAX_2), &calls),
+        [(150, 2)]
+    );
+}
+
+#[test]
+fn a_click_below_the_maximum_click_count_waits_for_the_click_timeout() {
+    let calls = [(true, 0), (false, 100), (false, 399), (false, 400)];
+    assert_eq!(
+        reported_clicks(&mut ButtHead::new(&MAX_2), &calls),
+        [(400, 1)]
+    );
+}
+
+#[test]
+fn a_cancelled_click_is_not_reported() {
+    for config in [&CONFIG, &MAX_1] {
+        let mut button = ButtHead::new(config);
+        events(&mut button, &[(true, 0), (false, 100)]);
+
+        assert!(button.cancel_pending_click());
+
+        let result = button.update(false, 5000);
+        assert_eq!(result.event, None);
+        assert_eq!(result.next_service, ServiceTiming::Idle);
+    }
+}
+
+#[test]
+fn a_cancelled_gesture_does_not_count_towards_the_next_click() {
+    let mut button = new_button();
+    events(&mut button, &clicks(0, 2));
+
+    assert!(button.cancel_pending_click());
+
+    let mut calls = clicks(200, 1);
+    calls.push((false, 1000));
+    assert_eq!(reported_clicks(&mut button, &calls), [(1000, 1)]);
+}
+
+#[test]
+fn there_is_only_a_click_to_cancel_between_its_release_and_its_report() {
+    let mut button = new_button();
     assert!(!button.cancel_pending_click());
 
-    button.update(true, 0); // Pressed state
-    assert!(!button.cancel_pending_click()); // Still pressed, not WaitForMultiClick
-}
+    events(&mut button, &[(true, 0)]);
+    assert!(!button.cancel_pending_click());
 
-#[test]
-fn cancel_pending_click_allows_fresh_click_after_cancellation() {
-    let mut button = ButtHead::new(&MAX_1_CONFIG);
-    button.update(true, 0);
-    button.update(false, 100);
-    button.cancel_pending_click();
+    events(&mut button, &[(false, 100), (false, 400)]);
+    assert!(!button.cancel_pending_click());
 
-    // New press-release cycle should work normally
-    button.update(true, 200);
-    button.update(false, 300);
-    let result = button.update(false, 301);
-
-    assert_eq!(result.event, Some(Event::Click { count: 1 }));
-}
-
-// --- max_click_count configs ---
-
-static MAX_1_CONFIG: Config = Config::new().max_click_count(1);
-
-static MAX_2_CONFIG: Config = Config::new().max_click_count(2);
-
-// --- Single click ---
-
-#[test]
-fn press_emits_press_event() {
-    let mut button = new_button();
-
-    let result = button.update(true, 0);
-
-    assert_eq!(result.event, Some(Event::Press));
-}
-
-#[test]
-fn release_before_hold_delay_emits_release_with_correct_duration() {
-    let mut button = new_button();
-    button.update(true, 0);
-
-    let result = button.update(false, 100);
-
-    assert_eq!(result.event, Some(Event::Release { duration_ms: 100 }));
-}
-
-#[test]
-fn single_click_emits_click_count_1_after_timeout() {
-    let mut button = new_button();
-    button.update(true, 0);
-    button.update(false, 100);
-
-    // Advance to just after click_timeout (300ms from release at t=100)
-    let result = button.update(false, 400);
-
-    assert_eq!(result.event, Some(Event::Click { count: 1 }));
-}
-
-#[test]
-fn click_not_emitted_before_timeout_expires() {
-    let mut button = new_button();
-    button.update(true, 0);
-    button.update(false, 100);
-
-    // Only 299ms have passed since release — timeout is 300ms
-    let result = button.update(false, 399);
-
-    assert_eq!(result.event, None);
-}
-
-// --- Multi-click ---
-
-#[test]
-fn double_click_emits_click_count_2_after_timeout() {
-    let mut button = new_button();
-    button.update(true, 0);
-    button.update(false, 100);
-    // Second press within click_timeout window
-    button.update(true, 200);
-    button.update(false, 300);
-
-    // Advance past click_timeout (300ms from second release at t=300)
-    let result = button.update(false, 600);
-
-    assert_eq!(result.event, Some(Event::Click { count: 2 }));
-}
-
-#[test]
-fn triple_click_emits_click_count_3_after_timeout() {
-    let mut button = new_button();
-    button.update(true, 0);
-    button.update(false, 100);
-    button.update(true, 150);
-    button.update(false, 200);
-    button.update(true, 250);
-    button.update(false, 300);
-
-    // Advance past click_timeout from last release
-    let result = button.update(false, 600);
-
-    assert_eq!(result.event, Some(Event::Click { count: 3 }));
-}
-
-#[test]
-fn second_press_within_timeout_resets_click_timeout_window() {
-    let mut button = new_button();
-    button.update(true, 0);
-    button.update(false, 100);
-    // Second press at t=250 (150ms after first release — within timeout)
-    button.update(true, 250);
-    button.update(false, 350);
-
-    // 300ms after the second release (t=350) puts us at t=650
-    // At t=649, not yet expired
-    let result = button.update(false, 649);
-    assert_eq!(result.event, None);
-
-    // At t=650, timeout expired
-    let result = button.update(false, 650);
-    assert_eq!(result.event, Some(Event::Click { count: 2 }));
-}
-
-// --- Long press suppresses click ---
-
-#[test]
-fn long_press_does_not_emit_click() {
-    let mut button = new_button();
-    button.update(true, 0);
-    // Service at hold_delay (500ms)
-    button.update(true, 500);
-    // Release after hold
-    button.update(false, 600);
-    // Advance well past click_timeout
-    let result = button.update(false, 1000);
-
-    assert_eq!(result.event, None);
-}
-
-// --- Service timing ---
-
-#[test]
-fn idle_returns_idle_timing() {
-    let mut button = new_button();
-
-    let result = button.update(false, 0);
-
-    assert_eq!(result.next_service, ServiceTiming::Idle);
-}
-
-#[test]
-fn press_returns_hold_delay_timing() {
-    let mut button = new_button();
-
-    let result = button.update(true, 0);
-
-    assert_eq!(result.next_service, ServiceTiming::Delay(500));
-}
-
-#[test]
-fn release_returns_click_timeout_timing() {
-    let mut button = new_button();
-    button.update(true, 0);
-
-    let result = button.update(false, 100);
-
-    assert_eq!(result.next_service, ServiceTiming::Delay(300));
-}
-
-#[test]
-fn remaining_time_decreases_as_time_advances_in_wait_for_multi_click() {
-    let mut button = new_button();
-    button.update(true, 0);
-    button.update(false, 100); // released_at = 100ms
-
-    // 100ms into the 300ms click_timeout → 200ms remaining
-    let result = button.update(false, 200);
-
-    assert_eq!(result.next_service, ServiceTiming::Delay(300 - 100));
-}
-
-// --- max_click_count ---
-
-#[test]
-fn max_1_release_returns_immediate_timing() {
-    let mut button = ButtHead::new(&MAX_1_CONFIG);
-    button.update(true, 0);
-
-    let result = button.update(false, 100);
-
-    assert_eq!(result.next_service, ServiceTiming::Immediate);
-}
-
-#[test]
-fn max_1_click_fires_on_next_call_without_waiting_for_timeout() {
-    let mut button = ButtHead::new(&MAX_1_CONFIG);
-    button.update(true, 0);
-    button.update(false, 100); // release → Immediate
-
-    // Call back at t=101 — well before the 300ms click_timeout.
-    let result = button.update(false, 101);
-
-    assert_eq!(result.event, Some(Event::Click { count: 1 }));
-    assert_eq!(result.next_service, ServiceTiming::Idle);
-}
-
-#[test]
-fn max_2_first_release_still_waits_for_timeout_or_second_click() {
-    let mut button = ButtHead::new(&MAX_2_CONFIG);
-    button.update(true, 0);
-
-    // First release: count is now 1, max is 2 — not at cap yet.
-    let result = button.update(false, 100);
-
-    assert_eq!(result.next_service, ServiceTiming::Delay(300));
-}
-
-#[test]
-fn max_2_second_release_fires_click_immediately() {
-    let mut button = ButtHead::new(&MAX_2_CONFIG);
-    button.update(true, 0);
-    button.update(false, 100); // count = 1
-    button.update(true, 200);
-
-    // Second release: count reaches 2 == max → Immediate.
-    let result = button.update(false, 300);
-
-    assert_eq!(result.next_service, ServiceTiming::Immediate);
-
-    // Next call fires Click { count: 2 } without waiting for timeout.
-    let result = button.update(false, 301);
-
-    assert_eq!(result.event, Some(Event::Click { count: 2 }));
-}
-
-#[test]
-fn max_2_single_click_still_fires_after_timeout() {
-    let mut button = ButtHead::new(&MAX_2_CONFIG);
-    button.update(true, 0);
-    button.update(false, 100); // count = 1
-
-    // No second click — timeout expires normally.
-    let result = button.update(false, 400);
-
-    assert_eq!(result.event, Some(Event::Click { count: 1 }));
+    // A hold has no click.
+    events(&mut button, &[(true, 1000), (true, 1500), (false, 1600)]);
+    assert!(!button.cancel_pending_click());
 }

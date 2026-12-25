@@ -14,6 +14,10 @@ fn panic(_info: &PanicInfo) -> ! {
     loop {}
 }
 
+// `used` keeps LLVM from splitting the button up, so that its symbol has the size of a `ButtHead`.
+#[used]
+static mut BUTTON: ButtHead = ButtHead::new(&CONFIG);
+
 // Volatile inputs and outputs keep LLVM from working out the calls at compile time or dropping their results.
 static PRESSED: bool = false;
 static NOW: u64 = 0;
@@ -22,12 +26,12 @@ static mut NEXT_SERVICE: ServiceTiming = ServiceTiming::Idle;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn _start() -> ! {
-    let mut button = ButtHead::new(&CONFIG);
+    let button = &raw mut BUTTON;
     loop {
         unsafe {
             let pressed = core::ptr::read_volatile(&raw const PRESSED);
             let now = core::ptr::read_volatile(&raw const NOW);
-            let result = button.update(pressed, now);
+            let result = (&mut *button).update(pressed, now);
             core::ptr::write_volatile(&raw mut EVENT, result.event);
             core::ptr::write_volatile(&raw mut NEXT_SERVICE, result.next_service);
         }
