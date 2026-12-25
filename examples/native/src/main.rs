@@ -1,85 +1,56 @@
-use std::io::{self, Write};
+//! Prints every event of the left mouse button, and sleeps on the timing hint in between.
+
+use std::io;
 use std::time::{Duration, Instant};
 
 use butt_head::{ButtHead, Config, ServiceTiming};
 use crossterm::event::{
-    self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEventKind, MouseButton,
-    MouseEventKind,
+    DisableMouseCapture, EnableMouseCapture, Event, KeyCode, MouseButton, MouseEventKind, poll,
+    read,
 };
 use crossterm::execute;
-use crossterm::terminal;
+use crossterm::terminal::{disable_raw_mode, enable_raw_mode};
 
-// --- Config ---
-
-static CONFIG: Config = Config::new().click_timeout_ms(120).hold_interval_ms(300);
-
-// --- Main ---
-
-fn run() -> io::Result<()> {
-    let mut stdout = io::stdout();
-
-    execute!(stdout, EnableMouseCapture)?;
-
-    println!("butt-head native example\r");
-    println!("─────────────────────────────────────────\r");
-    println!("  Left mouse button  →  button input\r");
-    println!("  Q or ESC           →  quit\r");
-    println!("─────────────────────────────────────────\r\n\r");
-
-    let start = Instant::now();
-    let now = || start.elapsed().as_millis() as u64;
-
-    let mut button = ButtHead::new(&CONFIG);
-    let mut is_pressed = false;
-    let mut result = button.update(false, now());
-
-    loop {
-        if let Some(ev) = result.event {
-            println!("{ev:?}\r");
-            stdout.flush()?;
-        }
-
-        let timeout = match result.next_service {
-            ServiceTiming::Immediate => Some(Duration::ZERO),
-            ServiceTiming::Delay(ms) => Some(Duration::from_millis(ms.get().into())),
-            ServiceTiming::Forever => None,
-        };
-
-        let input = if let Some(d) = timeout {
-            if event::poll(d)? {
-                Some(event::read()?)
-            } else {
-                None
-            }
-        } else {
-            Some(event::read()?)
-        };
-
-        match input {
-            Some(Event::Key(key)) if key.kind == KeyEventKind::Press => match key.code {
-                KeyCode::Esc | KeyCode::Char('q') => break,
-                _ => {}
-            },
-            Some(Event::Mouse(mouse)) => match mouse.kind {
-                MouseEventKind::Down(MouseButton::Left) => is_pressed = true,
-                MouseEventKind::Up(MouseButton::Left) => is_pressed = false,
-                _ => {}
-            },
-            _ => {}
-        }
-
-        result = button.update(is_pressed, now());
-    }
-
-    execute!(stdout, DisableMouseCapture)?;
-    println!("\r\nBye!\r");
-
-    Ok(())
-}
+static CONFIG: Config = Config::new();
 
 fn main() -> io::Result<()> {
-    terminal::enable_raw_mode()?;
+    println!("Press the left mouse button here, or Q to quit");
+
+    enable_raw_mode()?;
+    execute!(io::stdout(), EnableMouseCapture)?;
     let result = run();
-    terminal::disable_raw_mode().ok();
+    execute!(io::stdout(), DisableMouseCapture)?;
+    disable_raw_mode()?;
     result
+}
+
+fn run() -> io::Result<()> {
+    let start = Instant::now();
+    let mut button = ButtHead::new(&CONFIG);
+    let mut pressed = false;
+
+    loop {
+        let result = button.update(pressed, start.elapsed().as_millis() as u64);
+        if let Some(event) = result.event {
+            print!("{event:?}\r\n");
+        }
+
+        // Sleep until the terminal has an event, or until the hint says that something else is due.
+        let woken = match result.next_service {
+            ServiceTiming::Immediate => false,
+            ServiceTiming::Delay(ms) => poll(Duration::from_millis(ms.get().into()))?,
+            ServiceTiming::Forever => true,
+        };
+        if woken {
+            match read()? {
+                Event::Key(key) if key.code == KeyCode::Char('q') => return Ok(()),
+                Event::Mouse(mouse) => match mouse.kind {
+                    MouseEventKind::Down(MouseButton::Left) => pressed = true,
+                    MouseEventKind::Up(MouseButton::Left) => pressed = false,
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
+    }
 }
