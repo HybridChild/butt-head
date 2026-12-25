@@ -37,14 +37,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   Some(Event::Press) => pressed_at = now,
   ```
 
+- **`Config` is built with `const fn`s** instead of a struct literal, and its fields are private. It starts from the defaults: a click timeout of 300 ms, a hold delay of 500 ms, a hold interval of 200 ms and no cap on the clicks. A `hold_interval_ms` or `max_click_count` of 0 panics, which in a `static` is a compile error.
+
+  ```rust
+  // Before
+  static CONFIG: Config<MyDuration> = Config {
+      active_low: true,
+      click_timeout: MyDuration::from_millis(300),
+      hold_delay: MyDuration::from_millis(800),
+      hold_interval: MyDuration::from_millis(200),
+      max_click_count: Some(2),
+  };
+  // After
+  static CONFIG: Config = Config::new().hold_delay_ms(800).max_click_count(2);
+  ```
+
 ### Added
 
+- `ButtHead::new` is a `const fn`, so a button can be a `static`.
+- `ButtHead` and `Config` derive `Debug`.
 - `rust-version` in `Cargo.toml`: the crate needs Rust 1.85 or later.
 
 ## [0.2.0] - 2026-02-23
 
 ### Added
 
+- `ButtHead::new` is a `const fn`, so a button can be a `static`.
+- `ButtHead` and `Config` derive `Debug`.
 - `ButtHead::press_instant()` — returns the `TimeInstant` at which the button was last pressed, or `None` if not currently pressed; enables multi-button combo detection
 - `Event::Release::click_follows: bool` — `true` when a `Click` event will follow (click gesture), `false` when it ends a hold gesture
 - `ButtHead::cancel_pending_click()` — cancels the pending `Click` event when the state machine is in `WaitForMultiClick`, transitioning back to `Idle`; call from an `Event::Release { click_follows: true }` handler to suppress a click that was part of a combo gesture
@@ -62,6 +81,8 @@ Initial public release.
 
 ### Added
 
+- `ButtHead::new` is a `const fn`, so a button can be a `static`.
+- `ButtHead` and `Config` derive `Debug`.
 - `ButtHead` state machine processing boolean pin states into gesture events
 - `Event` enum: `Press`, `Release { duration }`, `Click { count }`, `Hold { clicks_before, level }`
 - `Config` with `active_low`, `click_timeout`, `hold_delay`, `hold_interval`, `max_click_count`

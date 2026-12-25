@@ -44,23 +44,21 @@ See [`examples/stm32f0-embassy`](examples/stm32f0-embassy/) (`dual_button` binar
 ## Configuration
 
 ```rust
-static CONFIG: Config = Config {
-    click_timeout_ms: 300,    // multi-click window
-    hold_delay_ms: 500,       // time until first Hold fires
-    hold_interval_ms: 200,    // time between subsequent Holds
-    max_click_count: None,    // None = always wait for click_timeout_ms
-};
+static CONFIG: Config = Config::new()
+    .click_timeout_ms(300)    // multi-click window
+    .hold_delay_ms(500)       // time until first Hold fires
+    .hold_interval_ms(200);   // time between subsequent Holds
 
 let mut button = ButtHead::new(&CONFIG);
 ```
 
-Config lives as a `&'static` reference — zero runtime overhead, sits in flash on embedded targets.
+These are the defaults, so a configuration names only the settings that differ. In a `static` it sits in flash, and a broken setting is a compile error.
 
 `max_click_count` lets you short-circuit the `click_timeout_ms` wait:
 
-- `None` — always wait for `click_timeout_ms` to expire before emitting (default).
-- `Some(1)` — emit `Click` on every release immediately, with no timeout wait.
-- `Some(n)` — emit immediately once the n-th click in a sequence lands.
+- Without it, a click always waits for `click_timeout_ms` to expire.
+- `.max_click_count(1)` reports a `Click` on every release, with no timeout wait.
+- `.max_click_count(n)` reports a `Click` at once when the n-th click in a sequence lands.
 
 ## Events
 

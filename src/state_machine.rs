@@ -26,13 +26,14 @@ enum State {
     },
 }
 
+#[derive(Debug)]
 pub(crate) struct StateMachine {
     state: State,
     config: &'static Config,
 }
 
 impl StateMachine {
-    pub fn new(config: &'static Config) -> Self {
+    pub const fn new(config: &'static Config) -> Self {
         Self {
             state: State::Idle,
             config,
@@ -103,10 +104,7 @@ impl StateMachine {
                         )
                     } else {
                         let new_count = click_count.saturating_add(1);
-                        let at_max = self
-                            .config
-                            .max_click_count
-                            .is_some_and(|max| new_count >= max);
+                        let at_max = new_count >= self.config.max_click_count;
                         self.state = State::WaitForMultiClick {
                             click_count: new_count,
                             released_at: now,
@@ -176,10 +174,7 @@ impl StateMachine {
                 }
                 _ => {
                     // Fire immediately if we've hit max_click_count.
-                    let at_max = self
-                        .config
-                        .max_click_count
-                        .is_some_and(|max| click_count >= max);
+                    let at_max = click_count >= self.config.max_click_count;
                     if at_max {
                         self.state = State::Idle;
                         return (

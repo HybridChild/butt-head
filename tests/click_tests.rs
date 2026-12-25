@@ -1,7 +1,7 @@
 mod common;
 
 use butt_head::{ButtHead, Config, Event, ServiceTiming};
-use common::{CONFIG, new_button};
+use common::new_button;
 
 // --- cancel_pending_click ---
 
@@ -47,19 +47,9 @@ fn cancel_pending_click_allows_fresh_click_after_cancellation() {
 
 // --- max_click_count configs ---
 
-static MAX_1_CONFIG: Config = Config {
-    click_timeout_ms: 300,
-    hold_delay_ms: 500,
-    hold_interval_ms: 200,
-    max_click_count: Some(1),
-};
+static MAX_1_CONFIG: Config = Config::new().max_click_count(1);
 
-static MAX_2_CONFIG: Config = Config {
-    click_timeout_ms: 300,
-    hold_delay_ms: 500,
-    hold_interval_ms: 200,
-    max_click_count: Some(2),
-};
+static MAX_2_CONFIG: Config = Config::new().max_click_count(2);
 
 // --- Single click ---
 
@@ -197,10 +187,7 @@ fn press_returns_hold_delay_timing() {
 
     let result = button.update(true, 0);
 
-    assert_eq!(
-        result.next_service,
-        ServiceTiming::Delay(CONFIG.hold_delay_ms)
-    );
+    assert_eq!(result.next_service, ServiceTiming::Delay(500));
 }
 
 #[test]
@@ -210,10 +197,7 @@ fn release_returns_click_timeout_timing() {
 
     let result = button.update(false, 100);
 
-    assert_eq!(
-        result.next_service,
-        ServiceTiming::Delay(CONFIG.click_timeout_ms)
-    );
+    assert_eq!(result.next_service, ServiceTiming::Delay(300));
 }
 
 #[test]
@@ -225,10 +209,7 @@ fn remaining_time_decreases_as_time_advances_in_wait_for_multi_click() {
     // 100ms into the 300ms click_timeout → 200ms remaining
     let result = button.update(false, 200);
 
-    assert_eq!(
-        result.next_service,
-        ServiceTiming::Delay(CONFIG.click_timeout_ms - 100)
-    );
+    assert_eq!(result.next_service, ServiceTiming::Delay(300 - 100));
 }
 
 // --- max_click_count ---

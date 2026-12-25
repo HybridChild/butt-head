@@ -17,6 +17,7 @@ pub struct UpdateResult {
 ///
 /// Expects clean, debounced input. If your button is subject to mechanical
 /// bounce, debounce the signal before passing it to `update()`.
+#[derive(Debug)]
 pub struct ButtHead {
     prev_input: bool,
     state_machine: StateMachine,
@@ -24,7 +25,7 @@ pub struct ButtHead {
 
 impl ButtHead {
     /// Creates a new `ButtHead` instance with the given configuration.
-    pub fn new(config: &'static Config) -> Self {
+    pub const fn new(config: &'static Config) -> Self {
         Self {
             prev_input: false,
             state_machine: StateMachine::new(config),

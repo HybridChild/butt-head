@@ -7,12 +7,7 @@ use core::panic::PanicInfo;
 
 use butt_head::{ButtHead, Config, Event, ServiceTiming};
 
-static CONFIG: Config = Config {
-    click_timeout_ms: 300,
-    hold_delay_ms: 500,
-    hold_interval_ms: 200,
-    max_click_count: Some(2),
-};
+static CONFIG: Config = Config::new().max_click_count(2);
 
 #[panic_handler]
 fn panic(_info: &PanicInfo) -> ! {
