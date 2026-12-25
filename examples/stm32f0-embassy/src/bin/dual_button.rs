@@ -69,12 +69,10 @@ const DEBOUNCE_B: Duration = Duration::from_millis(10);
 // Button config
 // ---------------------------------------------------------------------------
 
-static BUTTON_CONFIG: Config = Config {
-    click_timeout_ms: 120,
-    hold_delay_ms: 500,
-    hold_interval_ms: 300,
-    max_click_count: Some(1),
-};
+static BUTTON_CONFIG: Config = Config::new()
+    .click_timeout_ms(120)
+    .hold_interval_ms(300)
+    .max_click_count(1);
 
 // ---------------------------------------------------------------------------
 // Interrupt bindings

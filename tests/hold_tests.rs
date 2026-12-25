@@ -1,7 +1,7 @@
 mod common;
 
 use butt_head::{Event, ServiceTiming};
-use common::{CONFIG, new_button};
+use common::new_button;
 
 // --- Basic hold ---
 
@@ -157,10 +157,7 @@ fn after_hold_fires_returns_hold_interval_timing() {
 
     let result = button.update(true, 500);
 
-    assert_eq!(
-        result.next_service,
-        ServiceTiming::Delay(CONFIG.hold_interval_ms)
-    );
+    assert_eq!(result.next_service, ServiceTiming::Delay(200));
 }
 
 #[test]
@@ -171,10 +168,7 @@ fn remaining_time_decreases_as_time_advances_while_pressed() {
     // 200ms into the 500ms hold_delay → 300ms remaining
     let result = button.update(true, 200);
 
-    assert_eq!(
-        result.next_service,
-        ServiceTiming::Delay(CONFIG.hold_delay_ms - 200)
-    );
+    assert_eq!(result.next_service, ServiceTiming::Delay(500 - 200));
 }
 
 #[test]

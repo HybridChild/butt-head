@@ -77,7 +77,7 @@ When two good properties pull against each other, the higher one wins. Where tha
 
 1. **The device does what the person pressing the button expects.** The price is that a click is reported late, once a second press can no longer follow.
 2. **The crate has as few concepts as a button needs.** The price is that the application debounces, and combines buttons, itself.
-3. **`update()` cannot fail.** It returns an event and a hint in every state.
+3. **A broken setting fails to compile, and nothing after it can fail.** The configuration is checked where it is built, and `update()` returns an event and a hint in every state.
 4. **The cost of `update()` is bounded and low on the smallest target.** The price is that a call reports at most one event.
 5. **Flash and RAM are spent on the properties above.**
 
@@ -100,3 +100,7 @@ When two good properties pull against each other, the higher one wins. Where tha
 ### Configuration
 
 **The configuration is a `&'static Config`.** It sits in flash and any number of buttons share it, so a button holds only the reference and its runtime state.
+
+**Only building a configuration can fail.** Its settings are checked where they are given, which in a `static` is at compile time, and it cannot change afterwards. `ButtHead::new` is therefore `const` and infallible, so a button can itself be a `static`.
+
+**A chain of methods, not a struct literal.** Three of the settings are durations of the same type, and a method for each keeps them from being swapped. A configuration names only the settings that differ from the defaults.

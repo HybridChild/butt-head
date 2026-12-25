@@ -17,12 +17,7 @@ use butt_head::{ButtHead, Config, Event, ServiceTiming};
 
 // --- Config ---
 
-static CONFIG: Config = Config {
-    click_timeout_ms: 120,
-    hold_delay_ms: 500,
-    hold_interval_ms: 300,
-    max_click_count: None,
-};
+static CONFIG: Config = Config::new().click_timeout_ms(120).hold_interval_ms(300);
 
 // --- Main ---
 
