@@ -13,10 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   ```rust
   // Before, with two traits implemented for MyInstant and MyDuration
   let mut button = ButtHead::<MyInstant>::new(&CONFIG);
-  let result = button.update(pin.is_high(), MyInstant::now());
+  let result = button.update(pressed, MyInstant::now());
   // After
   let mut button = ButtHead::new(&CONFIG);
-  let result = button.update(pin.is_high(), millis());
+  let result = button.update(pressed, millis());
   ```
 
 - **`update()` takes whether the button is pressed** instead of its pin level, and `Config::active_low` is removed.
@@ -48,7 +48,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **`Event::Release` no longer has `click_follows`.** It was also `true` for a click that went on to be part of a hold, for which no `Click` is reported. `cancel_pending_click()` returns whether there was a click to cancel.
 
-- **`Config` is built with `const fn`s** instead of a struct literal, and its fields are private. It starts from the defaults: a click timeout of 300 ms, a hold delay of 500 ms, a hold interval of 200 ms and no cap on the clicks. A `hold_interval_ms` or `max_click_count` of 0 panics, which in a `static` is a compile error.
+- **`Config` is built with `const fn`s** instead of a struct literal, and its fields are private. It starts from the defaults: a click timeout of 300 ms, a hold delay of 500 ms, a hold interval of 200 ms and no maximum click count. A `hold_interval_ms` or `max_click_count` of 0 panics, which in a `static` is a compile error.
 
   ```rust
   // Before
@@ -74,10 +74,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   ServiceTiming::Forever => wait_for_pin(),
   ```
 
+### Added
+
+- `ServiceTiming` is ordered by urgency, so the hint for several buttons is the `min` of theirs.
+- `ButtHead::new` is a `const fn`, so a button can be a `static`.
+- `ButtHead` and `Config` derive `Debug`, and `ButtHead` implements `defmt::Format` with the `defmt` feature.
+- `rust-version` in `Cargo.toml`: the crate needs Rust 1.85 or later.
+- [docs/FEATURES.md](docs/FEATURES.md), a guide to every feature with recipes for debouncing and for combinations of buttons, and [docs/DESIGN.md](docs/DESIGN.md) with the reasons behind the design.
+
 ### Changed
 
-- `update()` is `#[must_use]`, because a dropped result can be a lost event.
-- A button takes 16 bytes of RAM on a 32-bit target.
+- `update()` is `#[must_use]`, because the event in a dropped result is lost.
+- Without a `max_click_count`, a gesture ends at 255 clicks. The count used to stop there while the gesture went on.
+- The main loop in `tools/binary-analyzer` takes 557 B of flash on a Cortex-M0+ instead of 1105 B, and 541 B on a Cortex-M4F instead of 569 B. A button takes 16 B of RAM on both.
 
 ### Fixed
 
@@ -87,13 +96,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - With a `max_click_count`, a press on the very next call after a release no longer swallows the click or takes the count past the maximum.
 - A `Hold` that is reported late no longer delays the ones after it.
 - Holds that a late call missed are skipped instead of being reported in a burst.
-
-### Added
-
-- `ServiceTiming` is ordered by urgency, so the hint for several buttons is the `min` of theirs.
-- `ButtHead::new` is a `const fn`, so a button can be a `static`.
-- `ButtHead` and `Config` derive `Debug`.
-- `rust-version` in `Cargo.toml`: the crate needs Rust 1.85 or later.
+- A `hold_interval` of 0 used to report a `Hold` on every call. It is now rejected.
 
 ## [0.2.0] - 2026-02-23
 
