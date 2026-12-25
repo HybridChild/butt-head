@@ -139,6 +139,13 @@ fn a_gesture_comes_out_the_same_while_the_clock_wraps() {
 }
 
 #[test]
+fn a_clock_that_steps_back_ends_the_wait() {
+    let mut button = new_button();
+    let calls = [(true, 1000), (false, 1100), (false, 1099)];
+    assert_eq!(reported_clicks(&mut button, &calls), [(1099, 1)]);
+}
+
+#[test]
 fn a_maximum_click_count_of_1_reports_every_click_at_once() {
     let mut button = ButtHead::new(&MAX_1);
     assert_eq!(

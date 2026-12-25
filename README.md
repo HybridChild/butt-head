@@ -1,102 +1,89 @@
 # butt-head
 
+A `no_std` Rust library that recognizes the clicks, multi-clicks and holds of a button in embedded systems.
+
 [![Platform](https://img.shields.io/badge/platform-no_std-blue)](https://github.com/HybridChild/butt-head)
-[![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-green)](https://github.com/HybridChild/butt-head#license)
+[![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-green)](https://github.com/HybridChild/butt-head)
 
-A `no_std` Rust library for processing button inputs in embedded systems. Transforms clean boolean pin states into button gesture events through a configurable state machine. Pure logic — no I/O, no HAL, no interrupts. The button counterpart to [pot-head](https://crates.io/crates/pot-head).
+## Overview
 
-## Scope
+A pin tells you that a button is down. It does not tell you whether that is a click, the first half of a double click or the start of a hold, because all three begin the same way. **butt-head** works that out from the state of the button and the time:
 
-**butt-head** handles gesture recognition: single and multi-click detection, hold detection, and multi-click sequences. It operates on clean boolean pin states and does **not** perform debouncing. Debounce is a hardware-level concern that depends on sampling rate and electrical characteristics — it belongs in your HAL or input driver, before the state reaches this library.
+- **Clicks and multi-clicks**: a double click is one event, not two single clicks
+- **Holds** that repeat for as long as the button is down
+- **Clicks before a hold**, so that click-and-hold is a gesture of its own
+- **A timing hint** with every call, so the device can sleep until something is due or the button changes
+- **The same result when a call is late**: a device that was busy does not take a hold for a click
 
-## What You Get
+The state of the button and the time go in as plain values, so the library runs on any microcontroller and in a host test. It does not read the pin or the clock, and it does not debounce; [FEATURES.md](docs/FEATURES.md#debouncing) has two recipes for that. [DESIGN.md](docs/DESIGN.md#non-goals) explains where the line is drawn.
 
-Feed in whether the button is pressed and the time in milliseconds. Get back a structured event and a hint for when to call again.
+## Quick Start
 
-```rust
-let result = button.update(pin.is_low(), now());
-
-match result.event {
-    Some(Event::Click { count: 1 })                   => single_click(),
-    Some(Event::Click { count: 2 })                   => double_click(),
-    Some(Event::Hold { clicks_before: 0, level: 0 })  => hold_started(),
-    Some(Event::Hold { clicks_before: 1, .. })        => click_then_hold(),
-    Some(Event::Press)                                => led_on(),
-    Some(Event::Release { .. })             => led_off(),
-    _ => {}
-}
+```toml
+[dependencies]
+butt-head = "0.3"
 ```
 
-Match on exactly the gestures you care about and ignore the rest. All gesture semantics are handled for you:
-
-- A double-click fires a single `Click { count: 2 }` — never two separate single-clicks.
-- A long press fires `Hold` events — never a `Click`.
-- Click-then-hold is distinguished from plain hold via `clicks_before`.
-
-For a combination of buttons, call `cancel_pending_click()` on the `Release` of a press that was part of it. No `Click` is then reported for that press.
-
-See [`examples/stm32f0-embassy`](examples/stm32f0-embassy/) (`dual_button` binary) for a complete example.
-
-## Configuration
-
 ```rust
+use butt_head::{ButtHead, Config, Event, ServiceTiming};
+
+// Checked at compile time and stored in flash. These are the defaults.
 static CONFIG: Config = Config::new()
-    .click_timeout_ms(300)    // multi-click window
-    .hold_delay_ms(500)       // time until first Hold fires
-    .hold_interval_ms(200);   // time between subsequent Holds
+    .click_timeout_ms(300)  // The longest pause between the clicks of a double click
+    .hold_delay_ms(500)     // How long a press lasts before it is a hold
+    .hold_interval_ms(200); // How often a hold repeats
 
 let mut button = ButtHead::new(&CONFIG);
-```
 
-These are the defaults, so a configuration names only the settings that differ. In a `static` it sits in flash, and a broken setting is a compile error.
+loop {
+    // The button connects the pin to ground, and `millis()` is your clock
+    let pressed = pin.is_low();
+    let result = button.update(pressed, millis());
 
-`max_click_count` lets you short-circuit the `click_timeout_ms` wait:
+    match result.event {
+        Some(Event::Click { count: 1 }) => next_track(),
+        Some(Event::Click { count: 2 }) => previous_track(),
+        Some(Event::Hold { level: 0, .. }) => power_off(),
+        _ => {}
+    }
 
-- Without it, a click always waits for `click_timeout_ms` to expire.
-- `.max_click_count(1)` reports a `Click` on every release, with no timeout wait.
-- `.max_click_count(n)` reports a `Click` at once when the n-th click in a sequence lands.
-
-## Events
-
-| Event | When it fires |
-| ----- | ------------- |
-| `Press` | Immediately on every press edge |
-| `Release { duration_ms }` | Immediately on every release edge |
-| `Click { count }` | After `click_timeout_ms` with no further press, or immediately when `max_click_count` is reached; `count` reflects multi-clicks |
-| `Hold { clicks_before, level }` | Repeatedly while held; `level` increments on each repeat |
-
-## Power-Efficient Scheduling
-
-Every call to `update()` returns a `ServiceTiming` hint telling you exactly when to call again:
-
-```rust
-match result.next_service {
-    ServiceTiming::Immediate => {}                       // call again at once
-    ServiceTiming::Delay(ms) => sleep_until_change_or(ms.get()),
-    ServiceTiming::Forever => sleep_until_change(),
+    // Sleep until the button changes, or until something else is due
+    match result.next_service {
+        ServiceTiming::Immediate => {}
+        ServiceTiming::Delay(ms) => {
+            sleep_until_change_or(pressed, ms.get());
+        }
+        ServiceTiming::Forever => sleep_until_change(pressed),
+    }
 }
 ```
 
-During idle your firmware sleeps until a pin interrupt fires. During a gesture the timer wakes you up at the exact moment the next event could fire. No polling loops, no wasted CPU cycles.
+## Footprint
 
-## Works Everywhere
+| | Size |
+|-|------|
+| Code in flash, Cortex-M0+ | 557 B |
+| Code in flash, Cortex-M4F | 541 B |
+| RAM per button | 16 B |
 
-**butt-head** is HAL-agnostic. It reads no clock: `now` is a `u64` of milliseconds from whatever clock the platform has. See [`examples/`](examples/README.md) for complete integrations with `std::time`, STM32 SysTick, and Embassy.
+The code sizes are those of a whole main loop with one button, from the [binary report](reports/binary_report.md). Any number of buttons can share a configuration, which takes 16 B of flash.
 
-## Feature Flags
+## Documentation
 
-| Feature | What it enables |
-| ------- | --------------- |
-| `defmt` | `defmt::Format` on all public types for structured RTT logging |
-
-## Examples
-
-| Example | Description |
-| ------- | ----------- |
-| [`examples/native`](examples/native) | Desktop demo using `std::time` and `crossterm` |
-| [`examples/stm32f0`](examples/stm32f0) | Bare-metal STM32F0 with SysTick timer |
-| [`examples/stm32f0-embassy`](examples/stm32f0-embassy) | STM32F0 with Embassy async/await (`single_button` and `dual_button` binaries) |
+- **[FEATURES.md](docs/FEATURES.md)** - Every feature with examples, from single clicks to combinations of buttons
+- **[DESIGN.md](docs/DESIGN.md)** - How the library tells gestures apart, and the reasons behind the design
+- **[API reference](https://docs.rs/butt-head)** - Every public type and method on docs.rs
+- **[examples/](examples/README.md)** - Programs for a terminal and the NUCLEO-F072RB, bare metal and with Embassy
 
 ## License
 
-Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT License](LICENSE-MIT) at your option.
+Licensed under either of:
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
+- MIT license ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
+
+at your option.
+
+## Contribution
+
+Unless you explicitly state otherwise, any contribution intentionally submitted for inclusion in the work by you, as defined in the Apache-2.0 license, shall be dual licensed as above, without any additional terms or conditions.

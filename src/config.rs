@@ -15,13 +15,13 @@ pub struct Config {
     pub(crate) hold_delay_ms: u32,
     /// At least 1, or a held button would have a hold due at every moment.
     pub(crate) hold_interval_ms: u32,
-    /// At least 1. Without a cap it is 255, so that a count always fits a `u8`.
+    /// At least 1. Unset it is 255, so that a count always fits a `u8`.
     pub(crate) max_click_count: u8,
 }
 
 impl Config {
     /// Creates a configuration with a click timeout of 300 ms, a hold delay of 500 ms, a
-    /// hold interval of 200 ms and no cap on the clicks.
+    /// hold interval of 200 ms and no maximum click count.
     #[expect(
         clippy::new_without_default,
         reason = "`Default::default()` is not const, so it could not build a `static`"
