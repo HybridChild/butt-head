@@ -40,7 +40,7 @@ Two binaries are provided:
 
 ### `single_button`
 
-Single button on PC13 (on-board user button). Direct port of the bare-metal example to async Embassy.
+Logs every event of the on-board user button.
 
 ```sh
 cd examples/stm32f0-embassy/
@@ -49,7 +49,7 @@ cargo run --bin single_button --release
 
 ### `dual_button`
 
-Two buttons coordinated across two independent tasks. Presses within 50 ms of each other are treated as a simultaneous combo, emitting `BothClick` / `BothHold` instead of the individual events.
+Two buttons in one task. Presses at most 50 ms apart count as one press of both, which is reported instead of the clicks and holds of each button.
 
 **Wiring for button B:**
 

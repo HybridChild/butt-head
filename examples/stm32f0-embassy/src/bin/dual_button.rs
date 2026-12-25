@@ -1,234 +1,97 @@
-//! Dual-button example for NUCLEO-F072RB.
+//! Tells pressing two buttons together from pressing either one, in a single task.
 //!
-//! Each button runs in its own embassy task and reports events to a shared
-//! `input_handler_task` via a channel.  Presses that occur within 50 ms of
-//! each other are treated as a simultaneous "both" press.
-//!
-//! Wiring
-//! ------
-//!  - Button A : PC13  — on-board user button (active low, internal pull-up)
-//!  - Button B : PA0   — Arduino header A0; connect a button between PA0 and GND
+//! Each button has its own `ButtHead`. The application decides what counts as together, and
+//! cancels the clicks that belong to a press of both.
 
 #![no_std]
 #![no_main]
 
-use core::sync::atomic::{AtomicBool, AtomicU32, Ordering};
-
+use butt_head::{ButtHead, Config, Event, ServiceTiming};
 use defmt::info;
 use embassy_executor::Spawner;
-use embassy_stm32::exti::{self, ExtiInput};
-use embassy_stm32::gpio::Pull;
-use embassy_stm32::{bind_interrupts, interrupt};
-use embassy_sync::blocking_mutex::raw::CriticalSectionRawMutex;
-use embassy_sync::channel::Channel;
-use embassy_time::{Duration, Instant, Timer, with_timeout};
-use {defmt_rtt as _, panic_probe as _};
+use embassy_futures::select::select;
+use embassy_time::{Duration, Timer, with_timeout};
+use stm32f0_embassy::{Board, millis};
 
-use butt_head::{ButtHead, Config, Event, ServiceTiming};
+/// No gesture here has more than one click, so a click is reported without waiting.
+static CONFIG: Config = Config::new().max_click_count(1);
 
-// ---------------------------------------------------------------------------
-// InputEvent
-// ---------------------------------------------------------------------------
+const NAMES: [&str; 2] = ["user button", "external button"];
 
-#[derive(Clone, Copy, defmt::Format)]
-enum InputEvent {
-    AClick,
-    BClick,
-    /// Fired once when both buttons are pressed within the combo window.
-    BothClick,
-    AHold,
-    BHold,
-    /// Fired on every hold interval while both buttons remain pressed.
-    BothHold,
-}
+/// Two presses are together if they are at most this far apart.
+const TOGETHER_MS: u64 = 50;
 
-// ---------------------------------------------------------------------------
-// Channel and combo-detection statics
-// ---------------------------------------------------------------------------
-
-static INPUT_CHANNEL: Channel<CriticalSectionRawMutex, InputEvent, 8> = Channel::new();
-
-// Lower 32 bits of the time of the most recent press in milliseconds, or
-// u32::MAX as a sentinel meaning "not pressed".  Written on Press, cleared on
-// Release.  AtomicU64 is unavailable on Cortex-M0.
-static BUTTON_A_PRESS_MS: AtomicU32 = AtomicU32::new(u32::MAX);
-static BUTTON_B_PRESS_MS: AtomicU32 = AtomicU32::new(u32::MAX);
-
-// Set by whichever task detects the combo (presses second within the window).
-// Cleared when both buttons have been released.
-static COMBINED: AtomicBool = AtomicBool::new(false);
-
-// Two presses within this window are treated as simultaneous.
-const COMBO_WINDOW_MS: u32 = 50;
-
-// Settling time for button B (external, no hardware debounce).
-// After any edge the task sleeps this long before reading the pin again.
-const DEBOUNCE_B: Duration = Duration::from_millis(10);
-
-// ---------------------------------------------------------------------------
-// Button config
-// ---------------------------------------------------------------------------
-
-static BUTTON_CONFIG: Config = Config::new()
-    .click_timeout_ms(120)
-    .hold_interval_ms(300)
-    .max_click_count(1);
-
-// ---------------------------------------------------------------------------
-// Interrupt bindings
-// ---------------------------------------------------------------------------
-
-bind_interrupts!(struct Irqs {
-    EXTI0_1  => exti::InterruptHandler<interrupt::typelevel::EXTI0_1>;
-    EXTI4_15 => exti::InterruptHandler<interrupt::typelevel::EXTI4_15>;
-});
-
-// ---------------------------------------------------------------------------
-// Tasks
-// ---------------------------------------------------------------------------
-
-/// Button A — PC13 (on-board user button, active low).
-#[embassy_executor::task]
-async fn button_a_task(mut button: ExtiInput<'static>) {
-    let sender = INPUT_CHANNEL.sender();
-    let mut bh: ButtHead = ButtHead::new(&BUTTON_CONFIG);
-
-    loop {
-        let now = Instant::now().as_millis();
-        let result = bh.update(button.is_low(), now);
-
-        match result.event {
-            Some(Event::Press) => {
-                let at = now as u32;
-                BUTTON_A_PRESS_MS.store(at, Ordering::Relaxed);
-                let other = BUTTON_B_PRESS_MS.load(Ordering::Relaxed);
-                if other != u32::MAX && at.abs_diff(other) <= COMBO_WINDOW_MS {
-                    COMBINED.store(true, Ordering::Relaxed);
-                    sender.send(InputEvent::BothClick).await;
-                }
-            }
-            Some(Event::Release { click_follows, .. }) => {
-                if COMBINED.load(Ordering::Relaxed) && click_follows {
-                    bh.cancel_pending_click();
-                }
-                BUTTON_A_PRESS_MS.store(u32::MAX, Ordering::Relaxed);
-                if BUTTON_B_PRESS_MS.load(Ordering::Relaxed) == u32::MAX {
-                    COMBINED.store(false, Ordering::Relaxed);
-                }
-            }
-            Some(Event::Click { .. }) => sender.send(InputEvent::AClick).await,
-            Some(Event::Hold { .. }) => {
-                // Button A is responsible for emitting BothHold so that
-                // button B's task can simply skip it and avoid duplicates.
-                if COMBINED.load(Ordering::Relaxed) {
-                    sender.send(InputEvent::BothHold).await;
-                } else {
-                    sender.send(InputEvent::AHold).await;
-                }
-            }
-            None => {}
-        }
-
-        match result.next_service {
-            ServiceTiming::Immediate => {}
-            ServiceTiming::Idle => button.wait_for_any_edge().await,
-            ServiceTiming::Delay(ms) => {
-                let _ = with_timeout(Duration::from_millis(ms.into()), button.wait_for_any_edge())
-                    .await;
-            }
-        }
-    }
-}
-
-/// Button B — PA0 (Arduino A0, active low).
-#[embassy_executor::task]
-async fn button_b_task(mut button: ExtiInput<'static>) {
-    let sender = INPUT_CHANNEL.sender();
-    let mut bh: ButtHead = ButtHead::new(&BUTTON_CONFIG);
-
-    loop {
-        let now = Instant::now().as_millis();
-        let result = bh.update(button.is_low(), now);
-
-        match result.event {
-            Some(Event::Press) => {
-                let at = now as u32;
-                BUTTON_B_PRESS_MS.store(at, Ordering::Relaxed);
-                let other = BUTTON_A_PRESS_MS.load(Ordering::Relaxed);
-                if other != u32::MAX && at.abs_diff(other) <= COMBO_WINDOW_MS {
-                    COMBINED.store(true, Ordering::Relaxed);
-                    sender.send(InputEvent::BothClick).await;
-                }
-            }
-            Some(Event::Release { click_follows, .. }) => {
-                if COMBINED.load(Ordering::Relaxed) && click_follows {
-                    bh.cancel_pending_click();
-                }
-                BUTTON_B_PRESS_MS.store(u32::MAX, Ordering::Relaxed);
-                if BUTTON_A_PRESS_MS.load(Ordering::Relaxed) == u32::MAX {
-                    COMBINED.store(false, Ordering::Relaxed);
-                }
-            }
-            Some(Event::Click { .. }) => sender.send(InputEvent::BClick).await,
-            Some(Event::Hold { .. }) => {
-                // Button A handles BothHold; button B skips it to avoid
-                // duplicate events on the channel.
-                if !COMBINED.load(Ordering::Relaxed) {
-                    sender.send(InputEvent::BHold).await;
-                }
-            }
-            None => {}
-        }
-
-        // After an edge wakes the task, wait for the pin to settle before the
-        // next update() reads it.  Timeouts (hold intervals etc.) do not need
-        // the debounce delay because no edge occurred.
-        match result.next_service {
-            ServiceTiming::Immediate => {}
-            ServiceTiming::Idle => {
-                button.wait_for_any_edge().await;
-                Timer::after(DEBOUNCE_B).await;
-            }
-            ServiceTiming::Delay(ms) => {
-                if with_timeout(Duration::from_millis(ms.into()), button.wait_for_any_edge())
-                    .await
-                    .is_ok()
-                {
-                    Timer::after(DEBOUNCE_B).await;
-                }
-            }
-        }
-    }
-}
-
-/// Receives InputEvents and logs them.  Replace with application logic.
-#[embassy_executor::task]
-async fn input_handler_task() {
-    let receiver = INPUT_CHANNEL.receiver();
-    loop {
-        let event = receiver.receive().await;
-        info!("input: {:?}", event);
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Entry point
-// ---------------------------------------------------------------------------
+/// How long the contacts of the external button can bounce.
+const SETTLE: Duration = Duration::from_millis(10);
 
 #[embassy_executor::main]
-async fn main(spawner: Spawner) {
-    let p = embassy_stm32::init(Default::default());
+async fn main(_spawner: Spawner) {
+    let mut board = Board::init();
+    let mut buttons = [const { ButtHead::new(&CONFIG) }; 2];
 
-    info!("=== butt-head dual-button example ===");
-    info!("Button A: PC13 (user button)");
-    info!("Button B: PA0  (Arduino A0 — connect button between PA0 and GND)");
+    // When each button went down, for as long as it is down.
+    let mut pressed_at = [None; 2];
+    // Whether the buttons went down together. Stays set until both are up.
+    let mut together = false;
 
-    // PC13 — on-board user button (active low, pull-up built in to NUCLEO).
-    let button_a = ExtiInput::new(p.PC13, p.EXTI13, Pull::Up, Irqs);
-    // PA0 — Arduino A0 header; drive low when pressed via an external button.
-    let button_b = ExtiInput::new(p.PA0, p.EXTI0, Pull::Up, Irqs);
+    info!("Press the user button, the external button or both");
 
-    spawner.spawn(button_a_task(button_a)).unwrap();
-    spawner.spawn(button_b_task(button_b)).unwrap();
-    spawner.spawn(input_handler_task()).unwrap();
+    loop {
+        let now = millis();
+        let pressed = [
+            board.user_button.is_pressed(),
+            board.external_button.is_pressed(),
+        ];
+        let mut next_service = ServiceTiming::Idle;
+
+        for this in 0..2 {
+            let other = 1 - this;
+            let result = buttons[this].update(pressed[this], now);
+            next_service = next_service.min(result.next_service);
+
+            match result.event {
+                Some(Event::Press) => {
+                    pressed_at[this] = Some(now);
+                    together |= pressed_at[other].is_some_and(|at| now - at <= TOGETHER_MS);
+                }
+                Some(Event::Release { .. }) => {
+                    pressed_at[this] = None;
+                    if together {
+                        // A press that became a hold has no click to cancel.
+                        let was_click = buttons[this].cancel_pending_click();
+                        if pressed_at[other].is_none() {
+                            together = false;
+                            if was_click {
+                                info!("both: click");
+                            }
+                        }
+                    }
+                }
+                Some(Event::Click { .. }) => info!("{}: click", NAMES[this]),
+                Some(Event::Hold { .. }) if !together => info!("{}: hold", NAMES[this]),
+                // Both buttons report the hold, so the first one speaks for them.
+                Some(Event::Hold { .. }) if this == 0 => info!("both: hold"),
+                _ => {}
+            }
+        }
+
+        // Sleep until either button changes, or until something is due on one of them.
+        let change = select(
+            board.user_button.wait_for_change(pressed[0]),
+            board.external_button.wait_for_change(pressed[1]),
+        );
+        let changed = match next_service {
+            ServiceTiming::Immediate => false,
+            ServiceTiming::Delay(ms) => with_timeout(Duration::from_millis(ms.into()), change)
+                .await
+                .is_ok(),
+            ServiceTiming::Idle => {
+                change.await;
+                true
+            }
+        };
+        if changed {
+            Timer::after(SETTLE).await;
+        }
+    }
 }
