@@ -69,13 +69,7 @@ fn release_before_hold_delay_emits_release_with_correct_duration() {
 
     let result = button.update(false, 100);
 
-    assert_eq!(
-        result.event,
-        Some(Event::Release {
-            duration_ms: 100,
-            click_follows: true,
-        })
-    );
+    assert_eq!(result.event, Some(Event::Release { duration_ms: 100 }));
 }
 
 #[test]

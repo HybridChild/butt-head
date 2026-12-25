@@ -1,7 +1,7 @@
 use crate::config::Config;
 use crate::event::Event;
 use crate::service_timing::ServiceTiming;
-use crate::state_machine::{Edge, StateMachine, elapsed_ms};
+use crate::state_machine::{Edge, StateMachine};
 
 /// The result of a single `update()` call.
 #[derive(Debug, Clone, Copy)]
@@ -32,24 +32,11 @@ impl ButtHead {
         }
     }
 
-    /// Returns `true` if the button is currently physically pressed.
-    pub fn is_pressed(&self) -> bool {
-        self.prev_input
-    }
-
-    /// Returns for how many milliseconds the button has been continuously held, or
-    /// `None` if it is not currently pressed.
-    pub fn pressed_duration_ms(&self, now: u64) -> Option<u32> {
-        self.state_machine
-            .pressed_at()
-            .map(|at| elapsed_ms(at, now))
-    }
-
     /// Cancels the pending `Click` event when the state machine is in
     /// `WaitForMultiClick`. Returns `true` if cancelled, `false` if the state
     /// machine was not waiting for a click (nothing to cancel).
     ///
-    /// Call this from an `Event::Release { click_follows: true, .. }` handler
+    /// Call this from an `Event::Release` handler
     /// to suppress the upcoming `Click` (e.g. when the release was part of a
     /// multi-button combo gesture). The state machine returns to `Idle` and no
     /// `Click` event will fire.
