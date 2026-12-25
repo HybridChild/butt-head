@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Builds the test binary for each target and writes its flash size and largest symbols to reports/binary_report.md.
+# Builds the test binary for each target and writes its flash size, the size of a button and the largest symbols to reports/binary_report.md.
 
 cd "$(dirname "$0")/test-binary"
 REPORT=../../../reports/binary_report.md
@@ -28,6 +28,9 @@ symbols() {
         awk '!seen[$1]++ && ++n <= 10 { size = $2; $1 = $2 = $3 = ""; sub(/^ +/, ""); printf "%5d  %s\n", size, $0 }'
 }
 
+# Bytes of a symbol of the test binary, which are the same on both targets
+size_of() { rust-nm --print-size --radix=d --demangle "$(binary $M0)" | awk -v name="$1" '$NF ~ name "$" { print $2 + 0 }'; }
+
 m0=$(flash $M0)
 m4f=$(flash $M4F)
 
@@ -46,6 +49,13 @@ A main loop with one button and every setting in use, built with \`opt-level = "
 |--------|-------|
 | Cortex-M0+ (\`$M0\`) | $m0 B |
 | Cortex-M4F (\`$M4F\`) | $m4f B |
+
+## Data
+
+| | Size |
+|-|------|
+| \`ButtHead\` in RAM, per button | $(size_of ::BUTTON) B |
+| \`Config\` in flash, shared by any number of buttons | $(size_of ::CONFIG) B |
 
 ## Largest Symbols
 

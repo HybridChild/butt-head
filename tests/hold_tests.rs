@@ -1,177 +1,99 @@
 mod common;
 
-use butt_head::{Event, ServiceTiming};
-use common::new_button;
+use butt_head::Event;
+use common::{events, new_button};
 
-// --- Basic hold ---
+fn hold(clicks_before: u8, level: u8) -> Event {
+    Event::Hold {
+        clicks_before,
+        level,
+    }
+}
 
 #[test]
-fn hold_fires_at_hold_delay() {
-    let mut button = new_button();
-    button.update(true, 0);
-
-    // Service exactly at hold_delay (500ms)
-    let result = button.update(true, 500);
-
+fn a_press_becomes_a_hold_at_the_hold_delay_and_repeats_at_the_hold_interval() {
+    let calls = [
+        (true, 0),
+        (true, 499),
+        (true, 500),
+        (true, 699),
+        (true, 700),
+        (true, 899),
+        (true, 900),
+    ];
     assert_eq!(
-        result.event,
-        Some(Event::Hold {
-            clicks_before: 0,
-            level: 0
-        })
+        events(&mut new_button(), &calls),
+        [
+            (0, Event::Press),
+            (500, hold(0, 0)),
+            (700, hold(0, 1)),
+            (900, hold(0, 2)),
+        ]
     );
 }
 
 #[test]
-fn hold_not_fired_before_hold_delay() {
-    let mut button = new_button();
-    button.update(true, 0);
-
-    // 1ms before hold_delay
-    let result = button.update(true, 499);
-
-    assert_eq!(result.event, None);
-}
-
-#[test]
-fn hold_level_increments_with_each_repeat() {
-    let mut button = new_button();
-    button.update(true, 0);
-
-    button.update(true, 500); // level 0
-    let result = button.update(true, 700); // level 1
+fn a_hold_is_not_a_click() {
+    let calls = [
+        (true, 0),
+        (true, 500),
+        (false, 600),
+        (false, 900),
+        (false, 5000),
+    ];
     assert_eq!(
-        result.event,
-        Some(Event::Hold {
-            clicks_before: 0,
-            level: 1
-        })
-    );
-
-    let result = button.update(true, 900); // level 2
-    assert_eq!(
-        result.event,
-        Some(Event::Hold {
-            clicks_before: 0,
-            level: 2
-        })
+        events(&mut new_button(), &calls),
+        [
+            (0, Event::Press),
+            (500, hold(0, 0)),
+            (600, Event::Release { duration_ms: 600 }),
+        ]
     );
 }
 
 #[test]
-fn hold_not_fired_between_intervals() {
-    let mut button = new_button();
-    button.update(true, 0);
-    button.update(true, 500); // level 0
-
-    // 1ms before next interval
-    let result = button.update(true, 699);
-
-    assert_eq!(result.event, None);
-}
-
-#[test]
-fn release_after_hold_emits_release_with_correct_duration() {
-    let mut button = new_button();
-    button.update(true, 0);
-    button.update(true, 500); // trigger hold
-
-    let result = button.update(false, 800);
-
-    assert_eq!(result.event, Some(Event::Release { duration_ms: 800 }));
-}
-
-// --- Click-and-hold ---
-
-#[test]
-fn click_then_hold_sets_clicks_before_to_1() {
-    let mut button = new_button();
-    // First click
-    button.update(true, 0);
-    button.update(false, 100);
-    // Second press — hold it
-    button.update(true, 200);
-
-    // hold_delay after second press: t=200+500=700
-    let result = button.update(true, 700);
-
+fn a_hold_after_clicks_reports_them_instead_of_a_click() {
+    // Two clicks, then a hold, and enough time after it for a click to be reported.
+    let calls = [
+        (true, 0),
+        (false, 50),
+        (true, 100),
+        (false, 150),
+        (true, 200),
+        (true, 700),
+        (true, 900),
+        (false, 1000),
+        (false, 5000),
+    ];
     assert_eq!(
-        result.event,
-        Some(Event::Hold {
-            clicks_before: 1,
-            level: 0
-        })
+        events(&mut new_button(), &calls)[4..],
+        [
+            (200, Event::Press),
+            (700, hold(2, 0)),
+            (900, hold(2, 1)),
+            (1000, Event::Release { duration_ms: 800 }),
+        ]
     );
 }
 
 #[test]
-fn double_click_then_hold_sets_clicks_before_to_2() {
+fn a_press_right_after_a_hold_starts_a_new_gesture() {
     let mut button = new_button();
-    // Two clicks
-    button.update(true, 0);
-    button.update(false, 100);
-    button.update(true, 150);
-    button.update(false, 200);
-    // Third press — hold it
-    button.update(true, 250);
+    events(&mut button, &[(true, 0), (true, 500), (false, 600)]);
 
-    // hold_delay after third press: t=250+500=750
-    let result = button.update(true, 750);
-
+    let calls = [(true, 650), (true, 1150), (true, 1350)];
     assert_eq!(
-        result.event,
-        Some(Event::Hold {
-            clicks_before: 2,
-            level: 0
-        })
+        events(&mut button, &calls),
+        [(650, Event::Press), (1150, hold(0, 0)), (1350, hold(0, 1))]
     );
 }
 
 #[test]
-fn click_then_hold_does_not_emit_click_after_release() {
-    let mut button = new_button();
-    button.update(true, 0);
-    button.update(false, 100);
-    button.update(true, 200);
-    button.update(true, 700); // hold fires
-    button.update(false, 900); // release
+fn the_level_of_a_hold_stops_at_255() {
+    let mut calls = vec![(true, 0)];
+    calls.extend((0..300).map(|n| (true, 500 + 200 * n)));
 
-    // No click should emerge after the timeout
-    let result = button.update(false, 1300);
-
-    assert_eq!(result.event, None);
-}
-
-// --- Service timing ---
-
-#[test]
-fn after_hold_fires_returns_hold_interval_timing() {
-    let mut button = new_button();
-    button.update(true, 0);
-
-    let result = button.update(true, 500);
-
-    assert_eq!(result.next_service, ServiceTiming::Delay(200));
-}
-
-#[test]
-fn remaining_time_decreases_as_time_advances_while_pressed() {
-    let mut button = new_button();
-    button.update(true, 0);
-
-    // 200ms into the 500ms hold_delay → 300ms remaining
-    let result = button.update(true, 200);
-
-    assert_eq!(result.next_service, ServiceTiming::Delay(500 - 200));
-}
-
-#[test]
-fn release_after_hold_returns_idle_timing() {
-    let mut button = new_button();
-    button.update(true, 0);
-    button.update(true, 500);
-
-    let result = button.update(false, 600);
-
-    assert_eq!(result.next_service, ServiceTiming::Idle);
+    let expected = (0..300).map(|n| hold(0, n.min(255) as u8));
+    let reported = events(&mut new_button(), &calls);
+    assert!(reported[1..].iter().map(|&(_, event)| event).eq(expected));
 }

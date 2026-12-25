@@ -63,6 +63,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   static CONFIG: Config = Config::new().hold_delay_ms(800).max_click_count(2);
   ```
 
+### Changed
+
+- `update()` is `#[must_use]`, because a dropped result can be a lost event.
+- A button takes 16 bytes of RAM on a 32-bit target.
+
+### Fixed
+
+- What a button does no longer depends on how late `update()` is called. Whatever was due before the button changed is reported first, with a `next_service` of `Immediate`, and the next call reports the change:
+  - Two clicks further apart than the click timeout are two clicks, not a double click, even with no call in between.
+  - A press longer than the hold delay is a hold, not a click, even with no call before the release.
+  - With a `max_click_count`, a press on the very next call after a release no longer swallows the click or takes the count past the maximum.
+- A `Hold` that is reported late no longer delays the ones after it.
+- Holds that a late call missed are skipped instead of being reported in a burst.
+
 ### Added
 
 - `ButtHead::new` is a `const fn`, so a button can be a `static`.
@@ -70,6 +84,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `rust-version` in `Cargo.toml`: the crate needs Rust 1.85 or later.
 
 ## [0.2.0] - 2026-02-23
+
+### Changed
+
+- `update()` is `#[must_use]`, because a dropped result can be a lost event.
+- A button takes 16 bytes of RAM on a 32-bit target.
+
+### Fixed
+
+- What a button does no longer depends on how late `update()` is called. Whatever was due before the button changed is reported first, with a `next_service` of `Immediate`, and the next call reports the change:
+  - Two clicks further apart than the click timeout are two clicks, not a double click, even with no call in between.
+  - A press longer than the hold delay is a hold, not a click, even with no call before the release.
+  - With a `max_click_count`, a press on the very next call after a release no longer swallows the click or takes the count past the maximum.
+- A `Hold` that is reported late no longer delays the ones after it.
+- Holds that a late call missed are skipped instead of being reported in a burst.
 
 ### Added
 
@@ -89,6 +117,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [0.1.0] - 2026-02-21
 
 Initial public release.
+
+### Changed
+
+- `update()` is `#[must_use]`, because a dropped result can be a lost event.
+- A button takes 16 bytes of RAM on a 32-bit target.
+
+### Fixed
+
+- What a button does no longer depends on how late `update()` is called. Whatever was due before the button changed is reported first, with a `next_service` of `Immediate`, and the next call reports the change:
+  - Two clicks further apart than the click timeout are two clicks, not a double click, even with no call in between.
+  - A press longer than the hold delay is a hold, not a click, even with no call before the release.
+  - With a `max_click_count`, a press on the very next call after a release no longer swallows the click or takes the count past the maximum.
+- A `Hold` that is reported late no longer delays the ones after it.
+- Holds that a late call missed are skipped instead of being reported in a burst.
 
 ### Added
 

@@ -2,7 +2,7 @@
 
 A main loop with one button and every setting in use, built with `opt-level = "z"` and LTO. The sizes depend only on the toolchain, not on hardware.
 
-**Generated:** 2026-12-25 10:31:12 UTC
+**Generated:** 2026-12-25 10:36:38 UTC
 
 **Toolchain:** rustc 1.100.0 (0ef1bc386 2026-11-09)
 
@@ -10,8 +10,15 @@ A main loop with one button and every setting in use, built with `opt-level = "z
 
 | Target | Flash |
 |--------|-------|
-| Cortex-M0+ (`thumbv6m-none-eabi`) | 481 B |
-| Cortex-M4F (`thumbv7em-none-eabihf`) | 525 B |
+| Cortex-M0+ (`thumbv6m-none-eabi`) | 557 B |
+| Cortex-M4F (`thumbv7em-none-eabihf`) | 541 B |
+
+## Data
+
+| | Size |
+|-|------|
+| `ButtHead` in RAM, per button | 16 B |
+| `Config` in flash, shared by any number of buttons | 16 B |
 
 ## Largest Symbols
 
@@ -20,7 +27,10 @@ Sizes in bytes.
 ### Cortex-M0+
 
 ```
-  440  _start
+  416  _start
+   68  <butt_head::butt_head::ButtHead>::wait
+   16  butt_head_binary_test::CONFIG
+   16  butt_head_binary_test::BUTTON
     8  butt_head_binary_test::EVENT
     8  butt_head_binary_test::NOW
     8  butt_head_binary_test::NEXT_SERVICE
@@ -30,7 +40,11 @@ Sizes in bytes.
 ### Cortex-M4F
 
 ```
-  484  _start
+  380  _start
+   68  <butt_head::butt_head::ButtHead>::wait
+   20  OUTLINED_FUNCTION_0
+   16  butt_head_binary_test::CONFIG
+   16  butt_head_binary_test::BUTTON
     8  butt_head_binary_test::EVENT
     8  butt_head_binary_test::NOW
     8  butt_head_binary_test::NEXT_SERVICE
