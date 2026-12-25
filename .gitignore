@@ -3,8 +3,7 @@
 .DS_Store
 
 Cargo.lock
-/target
-/examples/*/target/
+target
 
 /tmp
 /notes

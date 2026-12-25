@@ -1,0 +1,14 @@
+[package]
+name = "butt-head-binary-test"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+butt-head = { path = "../../.." }
+
+[profile.release]
+opt-level = "z"      # Optimize for size
+lto = true           # Link-time optimization for smaller binaries
+codegen-units = 1    # Better optimization (single compilation unit)
+panic = "abort"      # Smaller panic handler
