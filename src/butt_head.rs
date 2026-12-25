@@ -36,12 +36,6 @@ impl ButtHead {
         self.prev_input
     }
 
-    /// Returns the instant at which the button was last pressed, or `None` if
-    /// the button is not currently pressed.
-    pub fn press_instant(&self) -> Option<u64> {
-        self.state_machine.pressed_at()
-    }
-
     /// Returns for how many milliseconds the button has been continuously held, or
     /// `None` if it is not currently pressed.
     pub fn pressed_duration_ms(&self, now: u64) -> Option<u32> {

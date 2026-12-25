@@ -28,6 +28,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   button.update(pin.is_low(), now);
   ```
 
+- **`ButtHead::press_instant()` and the `at` of `Event::Press` are removed.** Both returned the `now` of the call that reported the press, so keep that where you need it.
+
+  ```rust
+  // Before
+  Some(Event::Press { at }) => pressed_at = at,
+  // After
+  Some(Event::Press) => pressed_at = now,
+  ```
+
 ### Added
 
 - `rust-version` in `Cargo.toml`: the crate needs Rust 1.85 or later.

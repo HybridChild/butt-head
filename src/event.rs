@@ -3,9 +3,7 @@
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Event {
     /// The button was pressed. Fires immediately on press edge.
-    /// `at` is the timestamp of the press, identical to what
-    /// [`crate::ButtHead::press_instant`] returns during the pressed state.
-    Press { at: u64 },
+    Press,
 
     /// The button was released. `duration_ms` is the total time it was held.
     /// `click_follows` is `true` when a [`Event::Click`] will follow (the
