@@ -108,7 +108,7 @@ When two good properties pull against each other, the higher one wins. Where tha
 1. **The device does what the person pressing the button expects.** A double click is never two single clicks, a hold is never a click, and neither depends on how punctual the device is. The price is that a click is reported only once no other can follow.
 2. **The crate has as few concepts as a button needs.** There is one call, with four events and three hints. The price is that the application debounces, and combines buttons, itself.
 3. **A broken setting fails to compile, and nothing after it can fail.** The [configuration](#configuration) is checked where it is built, and `update()` has a defined result for every input.
-4. **The cost of `update()` is bounded, and low without a divide instruction.** It does not depend on how late the call is. The price is that a call reports at most one event, so two that are due take two calls.
+4. **The cost of `update()` is bounded, and it links no division.** A call that comes hours late does as much work as a punctual one. The price is that a call reports at most one event, so two that are due take two calls.
 5. **Flash and RAM are spent on the properties above.** They are measured in [`reports/`](../reports/binary_report.md), never estimated.
 
 ### Time
