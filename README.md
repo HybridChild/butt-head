@@ -71,9 +71,9 @@ Every call to `update()` returns a `ServiceTiming` hint telling you exactly when
 
 ```rust
 match result.next_service {
-    ServiceTiming::Delay(ms) => timer.set_alarm(ms), // timer-driven wakeup
-    ServiceTiming::Idle     => wait_for_interrupt(), // sleep until pin changes
-    ServiceTiming::Immediate => {}                   // call again immediately
+    ServiceTiming::Immediate => {}                       // call again at once
+    ServiceTiming::Delay(ms) => sleep_until_change_or(ms.get()),
+    ServiceTiming::Forever => sleep_until_change(),
 }
 ```
 

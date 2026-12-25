@@ -18,6 +18,7 @@ Part 1 starts from the problem and works out the mechanism that solves it. Part 
   - [Priorities](#priorities)
   - [Time](#time)
   - [State](#state)
+  - [The hint](#the-hint)
   - [Events](#events)
   - [Configuration](#configuration)
 
@@ -78,7 +79,7 @@ A call reports one event, so when two are due it reports the older one and leave
 
 ### The timing hint
 
-The last line of each diagram above is what lets the device sleep. Every call to `update()` returns how long nothing will happen unless the pin changes, so the application can sleep until the pin changes or that time has passed.
+The last line of each diagram above is what lets the device sleep. Every call to `update()` returns how long nothing will happen unless the button changes, so an application can sleep until the pin wakes it or that time has passed. It then finds every event as soon as one that polls all the time.
 
 ### Non-goals
 
@@ -115,6 +116,12 @@ When two good properties pull against each other, the higher one wins. Where tha
 **One enum holds everything that changes.** Each state carries the times and counts that are valid in it, so none can be stale, and whether the button was down at the last call is the state itself.
 
 **One function says what a state waits for.** `wait()` returns since when and for how long. Whether something is due, how late the call is and what the hint says all follow from those two numbers, so they cannot disagree.
+
+### The hint
+
+**The hint is a schedule, not a status.** `ServiceTiming` says when to call again and nothing about what the button is doing. Its variants are ordered by urgency, so the hint for several buttons is the `min` of theirs.
+
+**A call at once is not a delay of 0.** A timer set to 0 goes off at once on some hardware and never on other, so `Delay` holds a `NonZeroU32` and `Immediate` is a variant of its own. The price is a third case in every application.
 
 ### Events
 

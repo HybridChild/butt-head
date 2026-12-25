@@ -22,7 +22,7 @@ static mut BUTTON: ButtHead = ButtHead::new(&CONFIG);
 static PRESSED: bool = false;
 static NOW: u64 = 0;
 static mut EVENT: Option<Event> = None;
-static mut NEXT_SERVICE: ServiceTiming = ServiceTiming::Idle;
+static mut NEXT_SERVICE: ServiceTiming = ServiceTiming::Forever;
 
 #[unsafe(no_mangle)]
 pub extern "C" fn _start() -> ! {

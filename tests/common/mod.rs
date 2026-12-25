@@ -2,6 +2,8 @@
 
 #![allow(dead_code)] // Each test file uses only some of them
 
+use core::num::NonZeroU32;
+
 use butt_head::{ButtHead, Config, Event, ServiceTiming};
 
 /// A click timeout of 300 ms, a hold delay of 500 ms, a hold interval of 200 ms and no cap.
@@ -20,6 +22,7 @@ pub fn events(button: &mut ButtHead, calls: &[(bool, u64)]) -> Vec<(u64, Event)>
         .collect()
 }
 
+/// A `ServiceTiming::Delay` of `ms` milliseconds, which must not be 0.
 pub fn delay(ms: u32) -> ServiceTiming {
-    ServiceTiming::Delay(ms)
+    ServiceTiming::Delay(NonZeroU32::new(ms).unwrap())
 }

@@ -176,7 +176,7 @@ fn a_cancelled_click_is_not_reported() {
 
         let result = button.update(false, 5000);
         assert_eq!(result.event, None);
-        assert_eq!(result.next_service, ServiceTiming::Idle);
+        assert_eq!(result.next_service, ServiceTiming::Forever);
     }
 }
 

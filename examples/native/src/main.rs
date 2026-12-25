@@ -41,8 +41,8 @@ fn run() -> io::Result<()> {
 
         let timeout = match result.next_service {
             ServiceTiming::Immediate => Some(Duration::ZERO),
-            ServiceTiming::Delay(ms) => Some(Duration::from_millis(ms.into())),
-            ServiceTiming::Idle => None,
+            ServiceTiming::Delay(ms) => Some(Duration::from_millis(ms.get().into())),
+            ServiceTiming::Forever => None,
         };
 
         let input = if let Some(d) = timeout {

@@ -1,21 +1,30 @@
-/// A button event produced by the state machine.
+/// Something the button did.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum Event {
-    /// The button was pressed. Fires immediately on press edge.
+    /// The button went down.
     Press,
-
-    /// The button was released. `duration_ms` is the total time it was held.
-    Release { duration_ms: u32 },
-
-    /// A complete click gesture (press + release, no hold).
-    /// `count` starts at 1. Fires once after the click timeout expires with no
-    /// further press. A double-click produces a single `Click { count: 2 }`.
-    Click { count: u8 },
-
-    /// The button is being held. Fires repeatedly at a configured interval.
-    /// `clicks_before` is the number of clicks that preceded this hold
-    /// (0 = plain hold, 1 = click+hold, 2 = double-click+hold, ...).
-    /// `level` increments on each repeat (0 = first hold event, 1 = second, ...).
-    Hold { clicks_before: u8, level: u8 },
+    /// The button came up.
+    Release {
+        /// How long it was down, in milliseconds.
+        duration_ms: u32,
+    },
+    /// The button was clicked, and no other click can follow in the same gesture.
+    ///
+    /// That is certain at the click timeout after the last release, or at once when the
+    /// clicks reach the [`max_click_count`](crate::Config::max_click_count).
+    Click {
+        /// How many clicks there were, so a double click is one `Click` with a count of 2.
+        count: u8,
+    },
+    /// The button has been down for the hold delay, or for another hold interval since then.
+    ///
+    /// A press that was a hold is not a click, so no [`Click`](Self::Click) follows it.
+    Hold {
+        /// How many clicks came before the press in the same gesture. They are only reported
+        /// here.
+        clicks_before: u8,
+        /// 0 for the first hold of a press, and one more for each after it, up to 255.
+        level: u8,
+    },
 }
