@@ -55,3 +55,25 @@ fn every_duration_can_be_set() {
         ]
     );
 }
+
+#[test]
+fn a_duration_of_0_is_over_at_the_next_call() {
+    static NO_TIMEOUT: Config = Config::new().click_timeout_ms(0);
+    assert_eq!(
+        events(
+            &mut ButtHead::new(&NO_TIMEOUT),
+            &[(true, 0), (false, 100), (true, 100)]
+        )[2..],
+        [(100, Event::Click { count: 1 })]
+    );
+
+    static NO_DELAY: Config = Config::new().hold_delay_ms(0);
+    let hold = Event::Hold {
+        clicks_before: 0,
+        level: 0,
+    };
+    assert_eq!(
+        events(&mut ButtHead::new(&NO_DELAY), &[(true, 0), (false, 0)])[1..],
+        [(0, hold)]
+    );
+}

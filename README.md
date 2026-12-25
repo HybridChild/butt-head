@@ -2,7 +2,7 @@
 
 A `no_std` Rust library that recognizes the clicks, multi-clicks and holds of a button in embedded systems.
 
-[![Platform](https://img.shields.io/badge/platform-no_std-blue)](https://github.com/HybridChild/butt-head)
+[![Platform](https://img.shields.io/badge/platform-no__std-blue)](https://github.com/HybridChild/butt-head)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-green)](https://github.com/HybridChild/butt-head)
 
 ## Overview
