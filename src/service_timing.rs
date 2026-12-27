@@ -7,7 +7,7 @@ use core::num::NonZeroU32;
 /// has to be woken by the pin as well.
 ///
 /// The variants are in order of urgency, from `Immediate` over `Delay(1)` and `Delay(2)` to
-/// `Forever`, so the hint for several buttons is the `min` of theirs.
+/// `Forever`, so an application with several buttons takes the `min()` of their hints.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub enum ServiceTiming {
