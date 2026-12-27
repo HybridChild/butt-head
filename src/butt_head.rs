@@ -15,6 +15,9 @@ pub struct UpdateResult {
 /// Recognizes the clicks and holds of one button.
 ///
 /// The button must not bounce: each bounce would count as a press.
+///
+/// It is not `Copy`, so that `update()` cannot be called on a copy by accident, which would
+/// leave the original unaware that the button changed.
 #[derive(Debug)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 pub struct ButtHead {

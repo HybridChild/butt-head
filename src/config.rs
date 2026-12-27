@@ -1,7 +1,8 @@
 /// The settings that tell a click, a double click and a hold apart.
 ///
-/// Start from the defaults and chain a method for each setting that differs. In a `static`
-/// a broken rule is a compile error, and any number of buttons can share the result.
+/// [`Config::new()`] gives every setting its default value. To change a setting, chain the
+/// method named after it. In a `static` a broken rule is a compile error, and any number of
+/// buttons can share the result.
 ///
 /// ```
 /// use butt_head::Config;

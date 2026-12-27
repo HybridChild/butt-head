@@ -1,6 +1,6 @@
 # Features
 
-**butt-head** turns the state of a button into the clicks and holds that the person pressing it meant. This guide introduces its features one at a time, each building on the ones before it. For complete programs, see the [examples](../examples/README.md).
+**butt-head** turns the state of a button and the time into gesture events: clicks, multi-clicks and holds. This guide introduces its features one at a time, each building on the ones before it. For complete programs, see the [examples](../examples/README.md).
 
 A `ButtHead` follows one button. Each time you call `update()` with whether the button is down and what time it is, it returns the `Event` that this adds up to, if any, and a hint for when to call again. A `Config` holds the settings, and is usually a `static` in flash that all buttons share.
 
@@ -9,11 +9,11 @@ A `ButtHead` follows one button. Each time you call `update()` with whether the 
 **Recognizing gestures**
 
 - [Reading a Button](#reading-a-button)
+- [Settings](#settings)
 - [Time](#time)
 - [Clicks](#clicks)
 - [Holds](#holds)
 - [Clicks Before a Hold](#clicks-before-a-hold)
-- [Settings](#settings)
 
 **Calling `update()`**
 
@@ -51,7 +51,7 @@ loop {
 }
 ```
 
-The first argument is whether the button is down. That is `pin.is_low()` for a button between the pin and ground, which needs a pull-up, and `pin.is_high()` for one between the pin and the supply.
+The first argument is whether the button is down. The examples here use `pin.is_low()`, for a button that connects the pin to ground and has a pull-up. If yours connects the pin to the supply, use `pin.is_high()`.
 
 | Event | Reported |
 |-------|----------|
@@ -60,7 +60,32 @@ The first argument is whether the button is down. That is `pin.is_low()` for a b
 | `Click { count }` | when it has been [clicked](#clicks) and the wait for another click is over |
 | `Hold { clicks_before, level }` | when it has been down long enough to be a [hold](#holds), and then again and again until it comes up |
 
-`Press` and `Release` come for every press, whatever it turns out to be. Use them for momentary actions, such as an LED that is lit or a tone that sounds while the button is down, and `Click` and `Hold` for everything else.
+`Press` and `Release` come for every press, whatever it turns out to be. Use them for momentary actions, such as an LED that is lit or a tone that sounds while the button is down. Use `Click` and `Hold` for everything else.
+
+## Settings
+
+`Config::new()` gives every setting its default value. To change a setting, chain the method named after it:
+
+```rust
+static CONFIG: Config = Config::new().hold_delay_ms(800).max_click_count(2);
+```
+
+| Method | Default | Sets | Effect |
+|--------|---------|------|--------|
+| `click_timeout_ms` | 300 | how long to wait for another click after a release | a higher value recognizes slower double clicks, but every click waits longer |
+| `hold_delay_ms` | 500 | how long a press lasts before it is a hold | a higher value recognizes slower clicks, but holds start later |
+| `hold_interval_ms` | 200 | the time from one `Hold` to the next | a higher value repeats holds more slowly |
+| `max_click_count` | not set | the most clicks that are counted together | the click that reaches it is [reported without waiting](#clicks) |
+
+The only invalid values are a `hold_interval_ms` or `max_click_count` of 0. They panic, which in a `static` is a compile error:
+
+```text
+error[E0080]: evaluation panicked: the maximum click count must be at least 1
+ --> src/main.rs:3:25
+  |
+3 | static CONFIG: Config = Config::new().max_click_count(0);
+  |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `CONFIG` failed inside this call
+```
 
 ## Time
 
@@ -72,15 +97,15 @@ The library reads no clock. `now` is a `u64` clock reading in milliseconds, whic
 | SysTick | a counter that its interrupt increments once per millisecond |
 | A 32-bit timer that ticks once per millisecond | its count, cast to `u64` |
 
-The clock can start anywhere. A 32-bit millisecond counter wraps every 49.7 days, and a gesture that is under way when it does comes out right.
+Only the difference between two readings matters, so the clock can start at any value. It can also be a 32-bit millisecond counter, which starts over at 0 every 49.7 days. The library expects that, and even a gesture that is under way at that moment is recognized correctly.
 
-- **Do not divide a 32-bit microsecond counter by 1000.** Its milliseconds jump from 4,294,967 back to 0 every 71.6 minutes, and a gesture under way at that moment ends early: a press turns into a hold, or half a double click into a click. Extend the counter to 64 bits first.
+**Do not divide a 32-bit microsecond counter by 1000.** The counter starts over every 71.6 minutes, and the milliseconds then drop from 4,294,967 to 0. To the library, that looks as if weeks have passed: a press that is under way becomes a hold, and a double click becomes two clicks. Extend the counter to 64 bits before dividing.
 
 ## Clicks
 
 A click is a press that is released before it becomes a hold. Clicks that follow each other closely belong to one gesture, which is reported as a single `Click` with their `count`. A double click is one `Click { count: 2 }`, with no `Click { count: 1 }` before it.
 
-That takes some waiting. After a release, another press may still follow, so the click is reported when the click timeout has passed without one. Here the second press comes 150 ms after the first release, which is within the timeout, and after the second release 300 ms pass without another press:
+That takes some waiting. After a release, another press may still follow, so the click is only reported once the click timeout has passed since the release. Here the second press comes 150 ms after the first release, which is within the timeout, and after the second release 300 ms pass without another press:
 
 ```text
   button   ███████___________███████__________________________________
@@ -88,7 +113,7 @@ That takes some waiting. After a release, another press may still follow, so the
   event    Press  Release    Press  Release              Click { count: 2 }
 ```
 
-An application that only uses single clicks can do without the wait. `max_click_count` sets the most clicks a gesture can have, and the click that reaches it is reported at once:
+An application that only uses single clicks can do without the wait. The click that reaches the `max_click_count` is reported at once:
 
 ```rust
 static NO_WAITING: Config = Config::new().max_click_count(1);
@@ -105,6 +130,8 @@ static NO_WAITING: Config = Config::new().max_click_count(1);
 ## Holds
 
 A press that lasts for the hold delay is a hold, and no `Click` follows it. The `Hold` is reported while the button is still down, and repeats at the hold interval until it comes up. `level` is 0 for the first one and goes up by one each time.
+
+The hold delay counts while the button is down and the click timeout while it is up, so either can be the longer one.
 
 To start something once per hold, match on `level: 0`. To keep changing a value for as long as the button is down, use every `Hold`, and the level to speed up:
 
@@ -142,33 +169,8 @@ match button.update(pin.is_low(), millis()).event {
 ```
 
 - These clicks are only reported with the hold. In the example, clicking and holding does not toggle the lamp.
-- With `Some(Event::Hold { level: 0, .. })` and no `clicks_before`, a hold after a click counts as a hold like any other.
+- A pattern without `clicks_before`, such as `Event::Hold { level: 0, .. }`, also matches a hold that follows clicks. Add `clicks_before: 0` to match only a hold with no clicks before it.
 - A gesture that has reached the `max_click_count` is over, so with a maximum of 1 `clicks_before` is always 0.
-
-## Settings
-
-`Config::new()` holds the defaults. Chain a method for each setting that should differ:
-
-```rust
-static CONFIG: Config = Config::new().hold_delay_ms(800).max_click_count(2);
-```
-
-| Method | Default | Lower | Higher |
-|--------|---------|-------|--------|
-| `click_timeout_ms` | 300 | clicks are reported sooner, but a slow double click becomes two clicks | slow double clicks are recognized, but every click waits longer |
-| `hold_delay_ms` | 500 | holds start sooner, but a slow click becomes a hold | slow clicks are recognized, but holds start later |
-| `hold_interval_ms` | 200 | holds repeat faster | holds repeat more slowly |
-| `max_click_count` | not set | [the last click is reported without waiting](#clicks) | |
-
-`hold_interval_ms` and `max_click_count` have to be at least 1. In a `static`, a 0 does not compile:
-
-```text
-error[E0080]: evaluation panicked: the maximum click count must be at least 1
- --> src/main.rs:3:25
-  |
-3 | static CONFIG: Config = Config::new().max_click_count(0);
-  |                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ evaluation of `CONFIG` failed inside this call
-```
 
 ## Sleeping on the Timing Hint
 
@@ -230,7 +232,7 @@ The second call reports the older event with `Immediate` as its hint, and the th
 
 If the application reads the pin itself, a change counts from the call that first sees it. That is good enough when it is never busy for more than a few milliseconds. After a longer time the gesture can come out wrong: a click of 100 ms whose release is first seen after 600 ms is reported as a hold.
 
-**To be busy for longer, record each change when it happens.** Let an interrupt on both edges of the pin put the state of the button and the time into a queue, such as the `spsc::Queue` of [heapless](https://docs.rs/heapless):
+**If the application can be busy for longer than that, record each change when it happens.** Let an interrupt on both edges of the pin put the state of the button and the time into a queue, such as the `spsc::Queue` of [heapless](https://docs.rs/heapless):
 
 ```rust
 let _ = changes.enqueue((pin.is_low(), millis()));
@@ -254,7 +256,7 @@ loop {
         }
 
         if !matches!(result.next_service, ServiceTiming::Immediate) {
-            break;
+            break; // Nothing more is due at `time`, so go on to the next change
         }
     }
 }
@@ -268,7 +270,7 @@ Holds that were due while no call came are skipped. A button held from 0 and nex
 
 ## Debouncing
 
-The contacts of a button bounce: for a few milliseconds after they close or open, the pin goes back and forth. Each bounce looks like a press, so one click is reported as several. If that happens, the button needs a capacitor or one of these recipes. 10 ms is enough for most switches, and the datasheet gives the bounce time of yours.
+The contacts of a button bounce: for a few milliseconds after they close or open, the pin goes back and forth. Each bounce looks like a press, so one click is reported as several. If that happens, the button needs a capacitor or one of these recipes. 10 ms is enough for most switches.
 
 **When sleeping on the hint**, let the contacts settle after each change before reading the pin again. Here `sleep_until_change_or()` returns whether it was the button that ended the sleep:
 
@@ -287,7 +289,7 @@ match result.next_service {
 }
 ```
 
-Every press and release is then reported 10 ms late, which nobody notices.
+Every press and release is then reported 10 ms late.
 
 **When polling**, believe a change once a number of readings in a row agree. Here they are 8 readings, 2 ms apart:
 
@@ -304,7 +306,7 @@ let result = button.update(pressed, millis());
 
 ## Several Buttons
 
-Use one `ButtHead` per button. They can share a `Config`, and the hint for all of them is the `min` of theirs, because the hints are ordered by urgency:
+Use one `ButtHead` per button. They can share a `Config`. Each button returns its own hint, and the device has to wake up for the most urgent one, which `min()` picks:
 
 ```rust
 let mut buttons = [const { ButtHead::new(&CONFIG) }; 3];
@@ -327,28 +329,45 @@ loop {
 }
 ```
 
-Read the time once and pass it to every button, so that they agree on what happened first. The `const` block fills the array, because a `ButtHead` is not `Copy`: a copy would report the same gesture a second time.
+Read the time once and pass it to every button, so that they agree on what happened first.
+
+The `const` block in the array is needed. Without it, Rust would fill the array with copies of one `ButtHead`, which does not compile because a `ButtHead` cannot be copied. With it, every element is a new one.
 
 ## Combinations of Buttons
 
-Pressing two buttons together can be a gesture of its own. The application decides which presses belong together, from the time of each `Press`. What it needs from the library is that the two clicks are not reported as well, and `cancel_pending_click()` on the `Release` does that:
+Pressing two buttons together can be a gesture of its own. The application decides when two presses belong together, which here is when the second comes at most 50 ms after the first. Each button still reports its own events, so the application also has to ignore their holds, and drop their clicks by calling `cancel_pending_click()` on each `Release`:
 
 ```rust
-match buttons[this].update(pressed[this], now).event {
-    Some(Event::Press) => {
-        pressed_at[this] = Some(now);
-        together |= pressed_at[other].is_some_and(|at| now - at <= 50);
-    }
-    Some(Event::Release { .. }) => {
-        pressed_at[this] = None;
-        if together && buttons[this].cancel_pending_click() && pressed_at[other].is_none() {
-            both_clicked();
+let mut pressed_at = [None; 2]; // When each button went down, for as long as it is down
+let mut together = false; // From the second press until both buttons are up
+
+loop {
+    let now = millis();
+    let pressed = [pins[0].is_low(), pins[1].is_low()];
+
+    for this in 0..2 {
+        let other = 1 - this;
+
+        match buttons[this].update(pressed[this], now).event {
+            Some(Event::Press) => {
+                pressed_at[this] = Some(now);
+                if pressed_at[other].is_some_and(|at| now - at <= 50) {
+                    together = true;
+                    both_pressed();
+                }
+            }
+            Some(Event::Release { .. }) => {
+                pressed_at[this] = None;
+                if together {
+                    buttons[this].cancel_pending_click();
+                    together = pressed_at[other].is_some();
+                }
+            }
+            Some(Event::Click { .. }) => clicked(this),
+            Some(Event::Hold { .. }) if !together => held(this),
+            _ => {}
         }
-        together &= pressed_at[other].is_some();
     }
-    Some(Event::Click { .. }) => clicked(this),
-    Some(Event::Hold { .. }) if !together => held(this),
-    _ => {}
 }
 ```
 
@@ -356,7 +375,7 @@ match buttons[this].update(pressed[this], now).event {
 - It drops the whole gesture, so clicks just before the combination are not reported either.
 - The hint returned with the `Release` still applies. The call it asks for finds nothing to report and returns `Forever`.
 
-[`dual_button`](../examples/stm32f0-embassy/src/bin/dual_button.rs) is a complete program that also reports holding both buttons.
+This example does the same thing whether both buttons are clicked or held. For a complete program that reports the two separately, see [`dual_button`](../examples/stm32f0-embassy/src/bin/dual_button.rs).
 
 ## A Button Held at Startup
 
