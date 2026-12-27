@@ -46,7 +46,7 @@ fn toggle_lamp() {}
 fn select_input(index: usize) {}
 fn clicked(button: usize) {}
 fn held(button: usize) {}
-fn both_clicked() {}
+fn both_pressed() {}
 "#;
 
 const VARIABLES: &str = "
@@ -61,13 +61,10 @@ const VARIABLES: &str = "
     let mut seen_up = false;
 ";
 
-/// Variables of the block about combinations, in which `pressed` is an array.
+/// Variables of the block about combinations, which follows two buttons.
 const COMBINATION: &str = "
-    let (this, other, now) = (0, 1, 0u64);
+    let pins = [Pin, Pin];
     let mut buttons = [const { ButtHead::new(&CONFIG) }; 2];
-    let pressed = [false; 2];
-    let mut pressed_at = [None; 2];
-    let mut together = false;
 ";
 
 /// The contents of the `rust` blocks in `markdown`, each with the line it starts on.

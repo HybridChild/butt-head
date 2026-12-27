@@ -1,6 +1,6 @@
 # Design
 
-**butt-head** turns the state of a button into what the person pressing it meant: a click, a double click or a hold. It is a `no_std` crate with no heap and no `unsafe`.
+**butt-head** turns the state of a button and the time into gesture events: clicks, multi-clicks and holds. It is a `no_std` crate with no heap and no `unsafe`.
 
 This document explains why the crate works the way it does, for anyone who wants to change it or judge whether it fits. A reason that concerns a single declaration is in that declaration's rustdoc.
 
