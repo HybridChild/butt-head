@@ -7,15 +7,23 @@ A `no_std` Rust library that recognizes the clicks, multi-clicks and holds of a 
 
 ## Overview
 
-A pin tells you that a button is down. It does not tell you whether that is a click, the first half of a double click or the start of a hold, because all three begin the same way. **butt-head** works that out from the state of the button and the time:
+A pin tells you that a button is down. It does not tell you whether that is a click, the first half of a double click or the start of a hold, because all three begin the same way. **butt-head** works that out. The application calls `update()` with the state of the button and the time, and gets back what the person did:
 
-- **Clicks and multi-clicks**: a double click is one event, not two single clicks
-- **Holds** that repeat for as long as the button is down
-- **Clicks before a hold**, so that click-and-hold is a gesture of its own
-- **A timing hint** with every call, so the device can sleep until something is due or the button changes
-- **The same result when a call is late**: a device that was busy does not take a hold for a click
+| The person | The application gets |
+|------------|----------------------|
+| clicks | `Click { count: 1 }` |
+| double-clicks | `Click { count: 2 }` |
+| clicks *n* times in quick succession | `Click { count: n }` |
+| holds the button down | `Hold { clicks_before: 0, level: 0 }`, then `level: 1`, `level: 2` and so on until it is released |
+| clicks *n* times, then holds | `Hold { clicks_before: n, level: 0 }`, then `level: 1`, `level: 2` and so on until it is released |
 
-The state of the button and the time go in as plain values, so the library runs on any microcontroller and in a host test. It does not read the pin or the clock, and it does not debounce; [FEATURES.md](docs/FEATURES.md#debouncing) has two recipes for that. [DESIGN.md](docs/DESIGN.md#non-goals) explains where the line is drawn.
+However many clicks there are, they are reported as one event: a double click has no `Click { count: 1 }` before it. `Hold` repeats at a fixed interval, and `level` counts the repeats, so an application can act once per hold, keep changing a value, or change it in bigger steps the longer the button is held. There are also `Press` and `Release` events for momentary actions, such as an LED that is lit only while the button is down.
+
+Each call also returns a hint that says how long the device can sleep if the button does not change, so it [does not have to poll](docs/FEATURES.md#sleeping-on-the-timing-hint).
+
+The library goes by the times it is given, not by when it is called. A device that is sometimes busy can record each press and release when it happens, and [pass them on later](docs/FEATURES.md#late-calls).
+
+The state of the button and the time go in as plain values, so there is no HAL to depend on, and gestures can be tested without hardware. Debouncing is [up to the application](docs/FEATURES.md#debouncing). [DESIGN.md](docs/DESIGN.md#non-goals) explains where the line is drawn.
 
 ## Quick Start
 

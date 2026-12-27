@@ -22,7 +22,7 @@ DESIGN.md gives the reason for each.
 - `no_std` with no heap and no `unsafe` (`#![forbid(unsafe_code)]`). The only dependency is the optional `defmt` feature, which derives `defmt::Format`.
 - The library reads no clock and touches no hardware. `now` is a `u64` of milliseconds passed in, and durations are `u32` milliseconds with names in `_ms`.
 - What was due before the button changed is reported before the change. A call that returns the older event leaves the change for the next one, and its hint is `Immediate`.
-- What a button does never depends on how late a call is. Only repeated holds can be skipped, and the first hold of a press always has level 0.
+- What a button does depends on the time passed with each change, never on how late a due event is reported. Only repeated holds can be skipped, and the first hold of a press always has level 0.
 - Everything that changes is in the `State` enum. Whether something is due, how late it is and what the hint says all come from `wait()`.
 - Clock arithmetic wraps, on the lower 32 bits of each reading. No value of `now` can make a call panic.
 - No division. thumbv6m has no instruction for it, so a `/` or `%` on values the compiler cannot see links a routine of about 420 bytes.

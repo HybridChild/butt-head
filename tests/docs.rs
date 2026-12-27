@@ -19,6 +19,12 @@ impl Pin {
     async fn wait_for_high(&mut self) {}
 }
 
+struct Changes;
+impl Changes {
+    fn enqueue(&mut self, change: (bool, u64)) -> Result<(), (bool, u64)> { Ok(()) }
+    fn dequeue(&mut self) -> Option<(bool, u64)> { None }
+}
+
 struct Duration;
 impl Duration {
     fn from_millis(ms: u64) -> Self { Duration }
@@ -47,6 +53,7 @@ const VARIABLES: &str = "
     let mut pin = Pin;
     let pins = [Pin, Pin, Pin];
     let mut pressed = false;
+    let mut changes = Changes;
     let mut button = ButtHead::new(&CONFIG);
     let result = button.update(pressed, 0);
     let (mut volume, mut brightness) = (0, 0);
