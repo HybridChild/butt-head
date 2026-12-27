@@ -37,11 +37,11 @@ What a press means depends on time as well as on the pin, and an application tha
 
 ### What a button waits for
 
-At any moment a button is in one of three states. Each waits for the button to change, and all but the first also for a deadline:
+At any moment a button is in one of three states. Each waits for the button to change, and the last two also for a deadline:
 
 | State | The button is | A change is | The deadline means |
 |-------|---------------|-------------|--------------------|
-| Idle | up, with nothing to report | a press | there is none |
+| Idle | up, with nothing to report | a press | - |
 | Pressed | down | a release | the press is a hold, or the hold repeats |
 | Clicked | up after a click | another press of the same gesture | the wait for another press is over, so the gesture is a click |
 
@@ -86,9 +86,9 @@ The call at 1000 ms finds two things: the click that was due at 400 ms, and the 
 
 A call reports one event, so it returns the click and leaves the press where it is. The hint asks for another call at once, and since the state still says that the button is up, that call finds the press.
 
-**Holds that a late call missed are skipped.** The call reports one hold, and the next comes when it would have come anyway. Reporting all of them would make a volume jump that should have moved step by step. The level counts the holds that were reported, so the first one always has level 0, and an application that starts something there never misses it.
+**Holds that a late call missed are skipped.** The call reports one hold, and the next comes when it would have come anyway. Reporting all of them would make a jump that should have moved step by step. The level counts the holds that were reported, so the first one always has level 0, and an application that starts something there never misses it.
 
-The rule covers late deadlines and not late changes. A press counts from the time passed with it, so an application that sees it late has to know when it happened.
+The rule makes up for a late call, but not for a wrong time. The library takes a change to have happened at the time passed with it, so an application that notices a press or release late has to pass the time at which it happened, not the current time. Otherwise a short click that is noticed late can look like a hold.
 
 ### Non-goals
 
@@ -132,7 +132,7 @@ When two good properties pull against each other, the higher one wins. Where tha
 
 ### Events
 
-**`Press` and `Release` come at once, and `Click` when it is certain.** Feedback such as an LED has to follow the finger, while an action has to wait until it is clear which one was meant.
+**`Press` and `Release` come at once, and `Click` when it is certain.** A momentary control has to follow the button position, while an action has to wait until it is clear which one was meant.
 
 **Never report a click before it is certain.** Reporting a single click at once and correcting it to a double click later would feel faster, but the application would already have acted on the first. An application that has no double click sets a `max_click_count` of 1, and then its clicks are certain at once.
 
@@ -142,7 +142,7 @@ When two good properties pull against each other, the higher one wins. Where tha
 
 ### The hint
 
-**The hint is a schedule, not a status.** `ServiceTiming` only says when to call again. What the button is doing is told by the events. The variants are ordered by urgency, so the hint for several buttons is the `min` of theirs.
+**The hint is a schedule, not a status.** `ServiceTiming` only says when to call again. What the button is doing is told by the events. The variants are ordered by urgency, so an application with several buttons takes the `min()` of their hints.
 
 **`Immediate` is not a delay of 0.** On some hardware a timer that is set to 0 never goes off, and the device would sleep through the event. `Delay` therefore holds a `NonZeroU32`. The price is a third case in every application.
 
