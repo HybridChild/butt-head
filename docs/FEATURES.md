@@ -57,10 +57,10 @@ The first argument is whether the button is down. That is `pin.is_low()` for a b
 |-------|----------|
 | `Press` | when the button goes down |
 | `Release { duration_ms }` | when it comes up, with how long it was down |
-| `Click { count }` | when it has been [clicked](#clicks) and no other click can follow |
+| `Click { count }` | when it has been [clicked](#clicks) and the wait for another click is over |
 | `Hold { clicks_before, level }` | when it has been down long enough to be a [hold](#holds), and then again and again until it comes up |
 
-`Press` and `Release` come for every press, whatever it turns out to be. Use them for what should follow the finger, such as an LED or a sound, and `Click` and `Hold` for what the button does.
+`Press` and `Release` come for every press, whatever it turns out to be. Use them for momentary actions, such as an LED that is lit or a tone that sounds while the button is down, and `Click` and `Hold` for everything else.
 
 ## Time
 
@@ -218,7 +218,7 @@ An application that polls can ignore the hint. It should poll often enough to se
 
 ## Late Calls
 
-An application that is busy when something is due can call late. That delays the event, but does not turn it into a different one: whatever was due before the button changed is reported first, and the change after it.
+An application that is busy can call late. The library goes by the times it is given, not by when it is called, so a gesture comes out right as long as each change of the button is passed with the time at which it happened. Whatever was due before that time is reported first, and the change after it:
 
 ```rust
 button.update(true, 0);    // Press
@@ -226,10 +226,45 @@ button.update(false, 600); // Hold, because the button was down for more than 50
 button.update(false, 600); // Release { duration_ms: 600 }
 ```
 
-The second call reports the older event with `Immediate` as its hint, and the third finds that the button has changed. An application that calls again at once, as the hint says, needs nothing else for this.
+The second call reports the older event with `Immediate` as its hint, and the third finds that the button has changed. When the button has not changed, pass the current time, however late the call is.
 
-- A press or a release counts from the call that first sees it. If that call is late, `duration_ms` and the time of the hold are off by as much.
-- Holds that were due while no call came are skipped. A button held from 0 and next looked at after 2000 ms reports one `Hold` with `level: 0`, and the next at 2100 ms, where it would have come anyway.
+If the application reads the pin itself, a change counts from the call that first sees it. That is good enough when it is never busy for more than a few milliseconds. After a longer time the gesture can come out wrong: a click of 100 ms whose release is first seen after 600 ms is reported as a hold.
+
+**To be busy for longer, record each change when it happens.** Let an interrupt on both edges of the pin put the state of the button and the time into a queue, such as the `spsc::Queue` of [heapless](https://docs.rs/heapless):
+
+```rust
+let _ = changes.enqueue((pin.is_low(), millis()));
+```
+
+The main loop then passes on the changes, oldest first, and the current time once there are none left:
+
+```rust
+loop {
+    let now = millis(); // Before looking into the queue
+    let (is_down, time) = changes.dequeue().unwrap_or((pressed, now));
+    pressed = is_down;
+
+    loop {
+        let result = button.update(pressed, time);
+
+        match result.event {
+            Some(Event::Click { .. }) => next_track(),
+            Some(Event::Hold { level: 0, .. }) => power_off(),
+            _ => {}
+        }
+
+        if !matches!(result.next_service, ServiceTiming::Immediate) {
+            break;
+        }
+    }
+}
+```
+
+- **Times must not go backwards.** A change that is passed after a later time gives wrong events. That is why the loop reads the clock before the queue: a change that arrives in between is then never older than `now`.
+- **Repeat a change while the hint is `Immediate`.** The inner loop does that, so that an event that was due before the change does not take its place.
+- **Make the queue long enough** for every change that can happen while the application is busy. A change that does not fit is lost.
+
+Holds that were due while no call came are skipped. A button held from 0 and next looked at after 2000 ms reports one `Hold` with `level: 0`, and the next at 2100 ms, where it would have come anyway.
 
 ## Debouncing
 

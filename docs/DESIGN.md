@@ -43,7 +43,7 @@ At any moment a button is in one of three states. Each waits for the button to c
 |-------|---------------|-------------|--------------------|
 | Idle | up, with nothing to report | a press | there is none |
 | Pressed | down | a release | the press is a hold, or the hold repeats |
-| Clicked | up after a click | another press of the same gesture | no other press can follow, so the gesture is a click |
+| Clicked | up after a click | another press of the same gesture | the wait for another press is over, so the gesture is a click |
 
 The application passes whether the button is down, and the time, to `update()`. That takes the button from one state to the next, and returns each step as an event, with a hint that says how far away the deadline is. Here is a double click, with the default timing. All times are in milliseconds:
 
@@ -88,7 +88,7 @@ A call reports one event, so it returns the click and leaves the press where it 
 
 **Holds that a late call missed are skipped.** The call reports one hold, and the next comes when it would have come anyway. Reporting all of them would make a volume jump that should have moved step by step. The level counts the holds that were reported, so the first one always has level 0, and an application that starts something there never misses it.
 
-The rule covers late deadlines and not late changes. A press counts from the call that first sees it, because nothing tells the library that it began earlier.
+The rule covers late deadlines and not late changes. A press counts from the time passed with it, so an application that sees it late has to know when it happened.
 
 ### Non-goals
 
@@ -105,7 +105,7 @@ The rule covers late deadlines and not late changes. A press counts from the cal
 
 When two good properties pull against each other, the higher one wins. Where that has a price, the entry names it.
 
-1. **The device does what the person pressing the button expects.** A double click is never two single clicks, a hold is never a click, and neither depends on how punctual the device is. The price is that a click is reported only once no other can follow.
+1. **The device does what the person pressing the button expects.** A double click is never two single clicks, a hold is never a click, and neither depends on how late a call is, as long as each change of the button is passed with the time at which it happened. The price is that a click is reported only once the wait for another is over.
 2. **The crate has as few concepts as a button needs.** There is one call, with four events and three hints. The price is that the application debounces, and combines buttons, itself.
 3. **A broken setting fails to compile, and nothing after it can fail.** The [configuration](#configuration) is checked where it is built, and `update()` has a defined result for every input.
 4. **The cost of `update()` is bounded, and it links no division.** A call that comes hours late does as much work as a punctual one. The price is that a call reports at most one event, so two that are due take two calls.
