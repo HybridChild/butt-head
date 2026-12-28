@@ -102,51 +102,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [0.2.0] - 2026-02-23
 
-- **`ServiceTiming::Idle` is `ServiceTiming::Forever`, and `Delay` holds a `NonZeroU32`** of milliseconds. The hint says when to call again and not what the button is doing, and a delay of 0 is always `Immediate`.
-
-  ```rust
-  // Before
-  ServiceTiming::Delay(duration) => sleep(duration),
-  ServiceTiming::Idle => wait_for_pin(),
-  // After
-  ServiceTiming::Delay(ms) => sleep_ms(ms.get()),
-  ServiceTiming::Forever => wait_for_pin(),
-  ```
-
-### Changed
-
-- `update()` is `#[must_use]`, because a dropped result can be a lost event.
-- A button takes 16 bytes of RAM on a 32-bit target.
-
-### Fixed
-
-- What a button does no longer depends on how late `update()` is called. Whatever was due before the button changed is reported first, with a `next_service` of `Immediate`, and the next call reports the change:
-  - Two clicks further apart than the click timeout are two clicks, not a double click, even with no call in between.
-  - A press longer than the hold delay is a hold, not a click, even with no call before the release.
-  - With a `max_click_count`, a press on the very next call after a release no longer swallows the click or takes the count past the maximum.
-- A `Hold` that is reported late no longer delays the ones after it.
-- Holds that a late call missed are skipped instead of being reported in a burst.
-
 ### Added
 
-- `ServiceTiming` is ordered by urgency, so the hint for several buttons is the `min` of theirs.
-- `ButtHead::new` is a `const fn`, so a button can be a `static`.
-- `ButtHead` and `Config` derive `Debug`.
 - `ButtHead::press_instant()` — returns the `TimeInstant` at which the button was last pressed, or `None` if not currently pressed; enables multi-button combo detection
 - `Event::Release::click_follows: bool` — `true` when a `Click` event will follow (click gesture), `false` when it ends a hold gesture
 - `ButtHead::cancel_pending_click()` — cancels the pending `Click` event when the state machine is in `WaitForMultiClick`, transitioning back to `Idle`; call from an `Event::Release { click_follows: true }` handler to suppress a click that was part of a combo gesture
 - `Event::Press { at: I }` — the press timestamp is now carried directly in the event, avoiding the need to call `press_instant()` immediately after handling a `Press` event
-
-- **`ServiceTiming::Idle` is `ServiceTiming::Forever`, and `Delay` holds a `NonZeroU32`** of milliseconds. The hint says when to call again and not what the button is doing, and a delay of 0 is always `Immediate`.
-
-  ```rust
-  // Before
-  ServiceTiming::Delay(duration) => sleep(duration),
-  ServiceTiming::Idle => wait_for_pin(),
-  // After
-  ServiceTiming::Delay(ms) => sleep_ms(ms.get()),
-  ServiceTiming::Forever => wait_for_pin(),
-  ```
 
 ### Changed
 
@@ -158,36 +119,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 Initial public release.
 
-- **`ServiceTiming::Idle` is `ServiceTiming::Forever`, and `Delay` holds a `NonZeroU32`** of milliseconds. The hint says when to call again and not what the button is doing, and a delay of 0 is always `Immediate`.
-
-  ```rust
-  // Before
-  ServiceTiming::Delay(duration) => sleep(duration),
-  ServiceTiming::Idle => wait_for_pin(),
-  // After
-  ServiceTiming::Delay(ms) => sleep_ms(ms.get()),
-  ServiceTiming::Forever => wait_for_pin(),
-  ```
-
-### Changed
-
-- `update()` is `#[must_use]`, because a dropped result can be a lost event.
-- A button takes 16 bytes of RAM on a 32-bit target.
-
-### Fixed
-
-- What a button does no longer depends on how late `update()` is called. Whatever was due before the button changed is reported first, with a `next_service` of `Immediate`, and the next call reports the change:
-  - Two clicks further apart than the click timeout are two clicks, not a double click, even with no call in between.
-  - A press longer than the hold delay is a hold, not a click, even with no call before the release.
-  - With a `max_click_count`, a press on the very next call after a release no longer swallows the click or takes the count past the maximum.
-- A `Hold` that is reported late no longer delays the ones after it.
-- Holds that a late call missed are skipped instead of being reported in a burst.
-
 ### Added
 
-- `ServiceTiming` is ordered by urgency, so the hint for several buttons is the `min` of theirs.
-- `ButtHead::new` is a `const fn`, so a button can be a `static`.
-- `ButtHead` and `Config` derive `Debug`.
 - `ButtHead` state machine processing boolean pin states into gesture events
 - `Event` enum: `Press`, `Release { duration }`, `Click { count }`, `Hold { clicks_before, level }`
 - `Config` with `active_low`, `click_timeout`, `hold_delay`, `hold_interval`, `max_click_count`
