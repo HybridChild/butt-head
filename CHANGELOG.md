@@ -78,7 +78,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- `ServiceTiming` is ordered by urgency, so the hint for several buttons is the `min` of theirs.
+- `ServiceTiming` implements `Ord`, with the most urgent hint first. `a.min(b)` still picks the more urgent of two hints, and the `min()` of an iterator now picks the most urgent of many.
 - `ButtHead::new` is a `const fn`, so a button can be a `static`.
 - `ButtHead` and `Config` derive `Debug`, and `ButtHead` implements `defmt::Format` with the `defmt` feature.
 - `rust-version` in `Cargo.toml`: the crate needs Rust 1.85 or later.
