@@ -37,9 +37,9 @@ use butt_head::{ButtHead, Config, Event, ServiceTiming};
 
 // Checked at compile time and stored in flash. These are the defaults.
 static CONFIG: Config = Config::new()
-    .click_timeout_ms(300)  // The longest pause between the clicks of a double click
+    .click_timeout_ms(200)  // The longest pause between the clicks of a double click
     .hold_delay_ms(500)     // How long a press lasts before it is a hold
-    .hold_interval_ms(200); // How often a hold repeats
+    .hold_interval_ms(250); // How often a hold repeats
 
 let mut button = ButtHead::new(&CONFIG);
 

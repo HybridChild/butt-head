@@ -16,7 +16,7 @@ fn two_clicks_far_apart_are_not_a_double_click_even_with_no_call_in_between() {
         (true, 1000),
         (true, 1000),
         (false, 1100),
-        (false, 1400),
+        (false, 1300),
     ];
     assert_eq!(
         events(&mut new_button(), &calls),
@@ -26,14 +26,14 @@ fn two_clicks_far_apart_are_not_a_double_click_even_with_no_call_in_between() {
             (1000, Event::Click { count: 1 }),
             (1000, Event::Press),
             (1100, Event::Release { duration_ms: 100 }),
-            (1400, Event::Click { count: 1 }),
+            (1300, Event::Click { count: 1 }),
         ]
     );
 }
 
 #[test]
 fn a_long_press_is_a_hold_even_with_no_call_before_the_release() {
-    let calls = [(true, 0), (false, 600), (false, 600), (false, 900)];
+    let calls = [(true, 0), (false, 600), (false, 600), (false, 800)];
     let hold = Event::Hold {
         clicks_before: 0,
         level: 0,
@@ -87,26 +87,26 @@ fn a_call_that_finds_two_events_due_asks_to_be_called_again_at_once() {
 
 #[test]
 fn however_late_a_hold_is_reported_the_next_one_comes_at_its_normal_time() {
-    // Due every 200 ms from 500 ms on.
+    // Due every 250 ms from 500 ms on.
     for late in 0..2000 {
         let mut button = new_button();
         events(&mut button, &[(true, 0)]);
 
         let result = button.update(true, 500 + u64::from(late));
         assert!(matches!(result.event, Some(Event::Hold { level: 0, .. })));
-        assert_eq!(result.next_service, delay(200 - late % 200));
+        assert_eq!(result.next_service, delay(250 - late % 250));
     }
 }
 
 #[test]
 fn holds_missed_by_a_late_call_are_skipped() {
-    // Due at 500, 700, ..., 1900 and 2100.
+    // Due at 500, 750, ..., 2000 and 2250.
     let calls = [
         (true, 0),
-        (true, 2000),
-        (true, 2001),
-        (true, 2099),
         (true, 2100),
+        (true, 2101),
+        (true, 2249),
+        (true, 2250),
     ];
     let hold = |level| Event::Hold {
         clicks_before: 0,
@@ -114,7 +114,7 @@ fn holds_missed_by_a_late_call_are_skipped() {
     };
     assert_eq!(
         events(&mut new_button(), &calls),
-        [(0, Event::Press), (2000, hold(0)), (2100, hold(1))]
+        [(0, Event::Press), (2100, hold(0)), (2250, hold(1))]
     );
 }
 

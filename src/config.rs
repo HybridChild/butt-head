@@ -21,17 +21,17 @@ pub struct Config {
 }
 
 impl Config {
-    /// Creates a configuration with a click timeout of 300 ms, a hold delay of 500 ms, a
-    /// hold interval of 200 ms and no maximum click count.
+    /// Creates a configuration with a click timeout of 200 ms, a hold delay of 500 ms, a
+    /// hold interval of 250 ms and no maximum click count.
     #[expect(
         clippy::new_without_default,
         reason = "`Default::default()` is not const, so it could not build a `static`"
     )]
     pub const fn new() -> Self {
         Self {
-            click_timeout_ms: 300,
+            click_timeout_ms: 200,
             hold_delay_ms: 500,
-            hold_interval_ms: 200,
+            hold_interval_ms: 250,
             max_click_count: u8::MAX,
         }
     }
