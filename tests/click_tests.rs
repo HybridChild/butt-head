@@ -26,13 +26,13 @@ fn reported_clicks(button: &mut ButtHead, calls: &[(bool, u64)]) -> Vec<(u64, u8
 
 #[test]
 fn a_click_is_reported_once_no_other_press_can_follow() {
-    let calls = [(true, 0), (false, 100), (false, 399), (false, 400)];
+    let calls = [(true, 0), (false, 100), (false, 299), (false, 300)];
     assert_eq!(
         events(&mut new_button(), &calls),
         [
             (0, Event::Press),
             (100, Event::Release { duration_ms: 100 }),
-            (400, Event::Click { count: 1 }),
+            (300, Event::Click { count: 1 }),
         ]
     );
 }
@@ -51,29 +51,29 @@ fn clicks_in_a_row_are_reported_as_one_click_with_their_count() {
 
 #[test]
 fn a_press_just_before_the_click_timeout_is_part_of_the_gesture() {
-    let calls = [(true, 0), (false, 100), (true, 399), (false, 500)];
+    let calls = [(true, 0), (false, 100), (true, 299), (false, 400)];
     let mut button = new_button();
     assert_eq!(reported_clicks(&mut button, &calls), []);
     // The timeout starts over at the second release.
     assert_eq!(
-        reported_clicks(&mut button, &[(false, 799), (false, 800)]),
-        [(800, 2)]
+        reported_clicks(&mut button, &[(false, 599), (false, 600)]),
+        [(600, 2)]
     );
 }
 
 #[test]
 fn a_press_at_the_click_timeout_starts_a_new_gesture() {
-    let calls = [(true, 0), (false, 100), (true, 400), (true, 400)];
+    let calls = [(true, 0), (false, 100), (true, 300), (true, 300)];
     assert_eq!(
         events(&mut new_button(), &calls)[2..],
-        [(400, Event::Click { count: 1 }), (400, Event::Press)]
+        [(300, Event::Click { count: 1 }), (300, Event::Press)]
     );
 }
 
 #[test]
 fn a_press_just_short_of_the_hold_delay_is_a_click() {
-    let calls = [(true, 0), (false, 499), (false, 799)];
-    assert_eq!(reported_clicks(&mut new_button(), &calls), [(799, 1)]);
+    let calls = [(true, 0), (false, 499), (false, 699)];
+    assert_eq!(reported_clicks(&mut new_button(), &calls), [(699, 1)]);
 }
 
 #[test]
@@ -105,20 +105,20 @@ fn a_gesture_without_a_maximum_click_count_ends_at_255_clicks() {
 
 #[test]
 fn a_gesture_comes_out_the_same_while_the_clock_wraps() {
-    // A double click, then a click and a hold of 1000 ms.
+    // A double click, then a click and a hold of 1100 ms.
     let calls = [
         (true, 0),
         (false, 100),
         (true, 200),
         (false, 300),
-        (false, 600),
+        (false, 500),
         (true, 700),
         (false, 800),
         (true, 900),
         (true, 1400),
-        (true, 1600),
-        (true, 1800),
-        (false, 1900),
+        (true, 1650),
+        (true, 1900),
+        (false, 2000),
     ];
     let without_times = |clock: &dyn Fn(u64) -> u64| {
         let calls = calls.map(|(pressed, now)| (pressed, clock(now)));
@@ -128,7 +128,7 @@ fn a_gesture_comes_out_the_same_while_the_clock_wraps() {
 
     let expected = without_times(&|now| now);
     assert_eq!(expected.len(), 12);
-    for before_wrap in (0..2000).step_by(50) {
+    for before_wrap in (0..2100).step_by(50) {
         let wide = |now: u64| now.wrapping_sub(before_wrap);
         assert_eq!(without_times(&wide), expected);
 
@@ -166,10 +166,10 @@ fn a_maximum_click_count_of_2_reports_a_double_click_at_once() {
 
 #[test]
 fn a_click_below_the_maximum_click_count_waits_for_the_click_timeout() {
-    let calls = [(true, 0), (false, 100), (false, 399), (false, 400)];
+    let calls = [(true, 0), (false, 100), (false, 299), (false, 300)];
     assert_eq!(
         reported_clicks(&mut ButtHead::new(&MAX_2), &calls),
-        [(400, 1)]
+        [(300, 1)]
     );
 }
 
@@ -207,7 +207,7 @@ fn there_is_only_a_click_to_cancel_between_its_release_and_its_report() {
     events(&mut button, &[(true, 0)]);
     assert!(!button.cancel_pending_click());
 
-    events(&mut button, &[(false, 100), (false, 400)]);
+    events(&mut button, &[(false, 100), (false, 300)]);
     assert!(!button.cancel_pending_click());
 
     // A hold has no click.

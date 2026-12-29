@@ -72,9 +72,9 @@ static CONFIG: Config = Config::new().hold_delay_ms(800).max_click_count(2);
 
 | Method | Default | Sets | Effect |
 |--------|---------|------|--------|
-| `click_timeout_ms` | 300 | how long to wait for another click after a release | a higher value recognizes slower double clicks, but every click waits longer |
+| `click_timeout_ms` | 200 | how long to wait for another click after a release | a higher value recognizes slower double clicks, but every click waits longer |
 | `hold_delay_ms` | 500 | how long a press lasts before it is a hold | a higher value recognizes slower clicks, but holds start later |
-| `hold_interval_ms` | 200 | the time from one `Hold` to the next | a higher value repeats holds more slowly |
+| `hold_interval_ms` | 250 | the time from one `Hold` to the next | a higher value repeats holds more slowly |
 | `max_click_count` | not set | the most clicks that are counted together | the click that reaches it is [reported without waiting](#clicks) |
 
 The only invalid values are a `hold_interval_ms` or `max_click_count` of 0. They panic, which in a `static` is a compile error:
@@ -105,12 +105,12 @@ Only the difference between two readings matters, so the clock can start at any 
 
 A click is a press that is released before it becomes a hold. Clicks that follow each other closely belong to one gesture, which is reported as a single `Click` with their `count`. A double click is one `Click { count: 2 }`, with no `Click { count: 1 }` before it.
 
-That takes some waiting. After a release, another press may still follow, so the click is only reported once the click timeout has passed since the release. Here the second press comes 150 ms after the first release, which is within the timeout, and after the second release 300 ms pass without another press:
+That takes some waiting. After a release, another press may still follow, so the click is only reported once the click timeout has passed since the release. Here the second press comes 150 ms after the first release, which is within the timeout, and after the second release 200 ms pass without another press:
 
 ```text
-  button   ███████___________███████__________________________________
-  time     0      100        250    350                  650
-  event    Press  Release    Press  Release              Click { count: 2 }
+  button   ███████___________███████___________________________
+  time     0      100        250    350           550
+  event    Press  Release    Press  Release       Click { count: 2 }
 ```
 
 An application that only uses single clicks can do without the wait. The click that reaches the `max_click_count` is reported at once:
@@ -153,7 +153,7 @@ match button.update(pin.is_low(), millis()).event {
 }
 ```
 
-`level` stops at 255, which takes 51 seconds with the default interval.
+`level` stops at 255, which takes 64 seconds with the default interval.
 
 ## Clicks Before a Hold
 
@@ -266,7 +266,7 @@ loop {
 - **Repeat a change while the hint is `Immediate`.** The inner loop does that, so that an event that was due before the change does not take its place.
 - **Make the queue long enough** for every change that can happen while the application is busy. A change that does not fit is lost.
 
-Holds that were due while no call came are skipped. A button held from 0 and next looked at after 2000 ms reports one `Hold` with `level: 0`, and the next at 2100 ms, where it would have come anyway.
+Holds that were due while no call came are skipped. A button held from 0 and next looked at after 2100 ms reports one `Hold` with `level: 0`, and the next at 2250 ms, where it would have come anyway.
 
 ## Debouncing
 

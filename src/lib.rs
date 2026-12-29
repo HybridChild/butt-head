@@ -17,8 +17,8 @@
 //! let mut button = ButtHead::new(&CONFIG);
 //! assert_eq!(button.update(true, 0).event, Some(Event::Press));
 //! assert_eq!(button.update(false, 80).event, Some(Event::Release { duration_ms: 80 }));
-//! // No second press within 300 ms, so it was a single click.
-//! assert_eq!(button.update(false, 380).event, Some(Event::Click { count: 1 }));
+//! // No second press within 200 ms, so it was a single click.
+//! assert_eq!(button.update(false, 280).event, Some(Event::Click { count: 1 }));
 //! ```
 //!
 //! The library reads no clock and no pin. `now` is a `u64` clock reading in milliseconds, and

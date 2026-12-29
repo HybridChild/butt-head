@@ -48,19 +48,19 @@ At any moment a button is in one of three states. Each waits for the button to c
 The application passes whether the button is down, and the time, to `update()`. That takes the button from one state to the next, and returns each step as an event, with a hint that says how far away the deadline is. Here is a double click, with the default timing. All times are in milliseconds:
 
 ```text
-  button   ███████___________███████__________________________________
-  time     0      100        250    350                  650
-  event    Press  Release    Press  Release              Click, count 2
-  hint     500    300        500    300                  Forever
+  button   ███████___________███████___________________________
+  time     0      100        250    350           550
+  event    Press  Release    Press  Release       Click, count 2
+  hint     500    200        500    200           Forever
 ```
 
 And here is a hold:
 
 ```text
-  button   █████████████████████████████████████████████████████████_______
-  time     0                                   500           700    800
-  event    Press                               Hold          Hold   Release
-  hint     500                                 200           200    Forever
+  button   █████████████████████████████████████████████████████████████_______
+  time     0                                   500               750    850
+  event    Press                               Hold              Hold   Release
+  hint     500                                 250               250    Forever
 ```
 
 A press that has become a hold is not a click any more, so its release ends the gesture. If clicks came before it, the hold carries their number, which makes click-and-hold a gesture of its own.
@@ -73,16 +73,16 @@ The hint is what lets the device sleep. Nothing happens before it has passed unl
 
 A device that is writing to flash or updating a display cannot call at the deadline. The gesture must not turn into another one because of that, so one rule covers every call: **what was due before the button changed is reported before the change.**
 
-Here the call at 400 ms never came, and a press is what wakes the device:
+Here the call at 300 ms never came, and a press is what wakes the device:
 
 ```text
   button   ███████________________________________________________________________████████______________
-  time     0      100                   400                                       1000
-  due                                   Click
-  call     Press  Release               (none)                                    Click, and in the next call Press
+  time     0      100            300                                              1000
+  due                            Click
+  call     Press  Release        (none)                                           Click, and in the next call Press
 ```
 
-The call at 1000 ms finds two things: the click that was due at 400 ms, and the press. If it took the press first, the two clicks would become a double click. In the same way, a release that is found before the hold that was due would turn a long press into a click.
+The call at 1000 ms finds two things: the click that was due at 300 ms, and the press. If it took the press first, the two clicks would become a double click. In the same way, a release that is found before the hold that was due would turn a long press into a click.
 
 A call reports one event, so it returns the click and leaves the press where it is. The hint asks for another call at once, and since the state still says that the button is up, that call finds the press.
 
@@ -152,4 +152,4 @@ When two good properties pull against each other, the higher one wins. Where tha
 
 **Only building a configuration can fail.** Each setting is checked where it is given, which in a `static` is at compile time, and it cannot change afterwards. `ButtHead::new` is therefore `const` and infallible, so a button can itself be a `static`.
 
-**A chain of methods, not a struct literal.** Three of the settings are durations, and a method for each keeps them from being swapped. A configuration names only the settings that differ from the defaults, which suit most devices: 300 ms between clicks, 500 ms to a hold and 200 ms between repeats.
+**A chain of methods, not a struct literal.** Three of the settings are durations, and a method for each keeps them from being swapped. A configuration names only the settings that differ from the defaults, which suit most devices: 200 ms between clicks, 500 ms to a hold and 250 ms between repeats.

@@ -6,7 +6,7 @@ use core::num::NonZeroU32;
 
 use butt_head::{ButtHead, Config, Event, ServiceTiming};
 
-/// A click timeout of 300 ms, a hold delay of 500 ms, a hold interval of 200 ms and no
+/// A click timeout of 200 ms, a hold delay of 500 ms, a hold interval of 250 ms and no
 /// maximum click count.
 pub static CONFIG: Config = Config::new();
 

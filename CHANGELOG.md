@@ -50,7 +50,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **`Event::Release` no longer has `click_follows`.** It was also `true` for a click that went on to be part of a hold, for which no `Click` is reported. `cancel_pending_click()` returns whether there was a click to cancel.
 
-- **`Config` is built with `const fn`s** instead of a struct literal, and its fields are private. It starts from the defaults: a click timeout of 300 ms, a hold delay of 500 ms, a hold interval of 200 ms and no maximum click count. A `hold_interval_ms` or `max_click_count` of 0 panics, which in a `static` is a compile error.
+- **`Config` is built with `const fn`s** instead of a struct literal, and its fields are private. It starts from the defaults: a click timeout of 200 ms, a hold delay of 500 ms, a hold interval of 250 ms and no maximum click count. A `hold_interval_ms` or `max_click_count` of 0 panics, which in a `static` is a compile error.
 
   ```rust
   // Before
@@ -62,7 +62,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
       max_click_count: Some(2),
   };
   // After
-  static CONFIG: Config = Config::new().hold_delay_ms(800).max_click_count(2);
+  static CONFIG: Config = Config::new()
+      .click_timeout_ms(300)
+      .hold_delay_ms(800)
+      .hold_interval_ms(200)
+      .max_click_count(2);
   ```
 
 - **`ServiceTiming::Idle` is `ServiceTiming::Forever`, and `Delay` holds a `NonZeroU32`** of milliseconds. The hint says when to call again and not what the button is doing, and a delay of 0 is always `Immediate`.

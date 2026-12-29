@@ -32,8 +32,8 @@ fn while_the_button_is_down_the_hint_counts_down_to_the_next_hold() {
             delay(500),
             delay(300),
             delay(1),
-            delay(200),
-            delay(50),
+            delay(250),
+            delay(100),
             ServiceTiming::Forever
         ]
     );
@@ -41,10 +41,10 @@ fn while_the_button_is_down_the_hint_counts_down_to_the_next_hold() {
 
 #[test]
 fn after_a_click_the_hint_counts_down_to_its_report() {
-    let calls = [(true, 0), (false, 100), (false, 200), (false, 400)];
+    let calls = [(true, 0), (false, 100), (false, 200), (false, 300)];
     assert_eq!(
         hints(&mut new_button(), calls),
-        [delay(500), delay(300), delay(200), ServiceTiming::Forever]
+        [delay(500), delay(200), delay(100), ServiceTiming::Forever]
     );
 }
 
