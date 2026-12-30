@@ -54,7 +54,7 @@ async fn main(_spawner: Spawner) {
                     pressed_at[this] = Some(now);
                     together |= pressed_at[other].is_some_and(|at| now - at <= TOGETHER_MS);
                 }
-                Some(Event::Release { .. }) => {
+                Some(Event::Release) => {
                     pressed_at[this] = None;
                     if together {
                         // A press that became a hold has no click to cancel.

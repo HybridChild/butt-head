@@ -70,9 +70,9 @@ loop {
 
 | | Size |
 |-|------|
-| Code in flash, Cortex-M0+ | 557 B |
-| Code in flash, Cortex-M4F | 541 B |
-| RAM per button | 16 B |
+| Code in flash, Cortex-M0+ | 505 B |
+| Code in flash, Cortex-M4F | 521 B |
+| RAM per button | 12 B |
 
 The code sizes are those of a whole main loop with one button, from the [binary report](reports/binary_report.md). Any number of buttons can share a configuration, which takes 16 B of flash.
 

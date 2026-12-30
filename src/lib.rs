@@ -16,7 +16,7 @@
 //!
 //! let mut button = ButtHead::new(&CONFIG);
 //! assert_eq!(button.update(true, 0).event, Some(Event::Press));
-//! assert_eq!(button.update(false, 80).event, Some(Event::Release { duration_ms: 80 }));
+//! assert_eq!(button.update(false, 80).event, Some(Event::Release));
 //! // No second press within 200 ms, so it was a single click.
 //! assert_eq!(button.update(false, 280).event, Some(Event::Click { count: 1 }));
 //! ```

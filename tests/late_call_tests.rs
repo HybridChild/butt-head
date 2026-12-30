@@ -22,10 +22,10 @@ fn two_clicks_far_apart_are_not_a_double_click_even_with_no_call_in_between() {
         events(&mut new_button(), &calls),
         [
             (0, Event::Press),
-            (100, Event::Release { duration_ms: 100 }),
+            (100, Event::Release),
             (1000, Event::Click { count: 1 }),
             (1000, Event::Press),
-            (1100, Event::Release { duration_ms: 100 }),
+            (1100, Event::Release),
             (1300, Event::Click { count: 1 }),
         ]
     );
@@ -40,11 +40,7 @@ fn a_long_press_is_a_hold_even_with_no_call_before_the_release() {
     };
     assert_eq!(
         events(&mut new_button(), &calls),
-        [
-            (0, Event::Press),
-            (600, hold),
-            (600, Event::Release { duration_ms: 600 }),
-        ]
+        [(0, Event::Press), (600, hold), (600, Event::Release),]
     );
 }
 
@@ -62,10 +58,10 @@ fn a_press_right_after_the_last_click_of_a_capped_gesture_starts_a_new_one() {
         events(&mut ButtHead::new(&MAX_1), &calls),
         [
             (0, Event::Press),
-            (100, Event::Release { duration_ms: 100 }),
+            (100, Event::Release),
             (101, Event::Click { count: 1 }),
             (101, Event::Press),
-            (200, Event::Release { duration_ms: 99 }),
+            (200, Event::Release),
             (200, Event::Click { count: 1 }),
         ]
     );
@@ -81,7 +77,7 @@ fn a_call_that_finds_two_events_due_asks_to_be_called_again_at_once() {
     assert_eq!(hold.next_service, ServiceTiming::Immediate);
 
     let release = button.update(false, 600);
-    assert_eq!(release.event, Some(Event::Release { duration_ms: 600 }));
+    assert_eq!(release.event, Some(Event::Release));
     assert_eq!(release.next_service, ServiceTiming::Forever);
 }
 

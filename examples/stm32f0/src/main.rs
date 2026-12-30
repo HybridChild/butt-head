@@ -30,7 +30,7 @@ fn main() -> ! {
             rprintln!("{:?}", event);
             match event {
                 Event::Press => board.led.set_high().unwrap(),
-                Event::Release { .. } => board.led.set_low().unwrap(),
+                Event::Release => board.led.set_low().unwrap(),
                 _ => {}
             }
         }

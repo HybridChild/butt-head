@@ -31,7 +31,7 @@ fn a_click_is_reported_once_no_other_press_can_follow() {
         events(&mut new_button(), &calls),
         [
             (0, Event::Press),
-            (100, Event::Release { duration_ms: 100 }),
+            (100, Event::Release),
             (300, Event::Click { count: 1 }),
         ]
     );
