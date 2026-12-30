@@ -36,8 +36,7 @@ enum State {
     Idle,
     /// Down.
     Pressed {
-        pressed_at: u32,
-        /// When the last hold was due, or `pressed_at` before the first one.
+        /// When the last hold was due. Before the first one, when the button went down.
         waiting_since: u32,
         clicks_before: u8,
         /// The level of the next hold, which is 0 for as long as the press can be a click.
@@ -153,7 +152,6 @@ impl ButtHead {
     fn take_change(&mut self, pressed: bool, now: u32) -> Option<Event> {
         match self.state {
             State::Pressed {
-                pressed_at,
                 clicks_before,
                 next_level,
                 ..
@@ -168,9 +166,7 @@ impl ButtHead {
                 } else {
                     State::Idle
                 };
-                Some(Event::Release {
-                    duration_ms: now.wrapping_sub(pressed_at),
-                })
+                Some(Event::Release)
             }
             State::Idle if pressed => Some(self.press(0, now)),
             State::Clicked { count, .. } if pressed => Some(self.press(count, now)),
@@ -180,7 +176,6 @@ impl ButtHead {
 
     fn press(&mut self, clicks_before: u8, now: u32) -> Event {
         self.state = State::Pressed {
-            pressed_at: now,
             waiting_since: now,
             clicks_before,
             next_level: 0,

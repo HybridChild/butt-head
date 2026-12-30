@@ -97,7 +97,7 @@ The rule makes up for a late call, but not for a wrong time. The library takes a
 - **Reading the pin and the clock.** Both go in as plain values, so a host test runs exactly the code the device runs. Which level means that the button is down is part of reading the pin: a button that pulls its pin low passes `pin.is_low()`.
 - **Debouncing.** How long the contacts bounce depends on the switch and its circuit, and filtering the pin before the call loses nothing. [FEATURES.md](FEATURES.md#debouncing) has a recipe for an application that sleeps and one for an application that polls.
 - **Combinations of buttons.** Which buttons belong together, and what pressing them together means, is different in every application. The time of each press is all it takes to decide, and the application has that. The one thing it cannot do from outside is to stop a click that has not been reported yet, so there is [`cancel_pending_click()`](FEATURES.md#combinations-of-buttons).
-- **Questions about the button**, such as whether it is down and since when. The application passed both in, or learned them from the events.
+- **Questions about the button**, such as whether it is down, since when and for how long. The application passed both in, or learned them from the events.
 
 ## Part 2: The decisions
 
@@ -117,8 +117,8 @@ When two good properties pull against each other, the higher one wins. Where tha
 
 **A button keeps the lower 32 bits of each reading.** Only the difference between two readings matters, and in 32 bits that is right for 49.7 days. This has two consequences:
 
-- A button takes [16 bytes of RAM](../reports/binary_report.md) on a 32-bit target.
-- A 32-bit millisecond counter cast to `u64` wraps every 49.7 days, and a gesture that is under way comes out right. The price is that a button held for longer than that reports a `duration_ms` that has started over from 0.
+- A button takes [12 bytes of RAM](../reports/binary_report.md) on a 32-bit target.
+- A 32-bit millisecond counter cast to `u64` wraps every 49.7 days, and a gesture that is under way comes out right.
 
 **A clock that steps back ends the wait.** The difference wraps to nearly 49.7 days, so the click or the hold that was pending is reported at once. Every difference has a defined result, and no value of `now` can make a call panic.
 

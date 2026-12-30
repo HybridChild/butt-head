@@ -5,10 +5,7 @@ pub enum Event {
     /// The button went down.
     Press,
     /// The button came up.
-    Release {
-        /// How long it was down, in milliseconds.
-        duration_ms: u32,
-    },
+    Release,
     /// The button was clicked, and no other click can follow in the same gesture.
     ///
     /// That is certain at the click timeout after the last release, or at once when the

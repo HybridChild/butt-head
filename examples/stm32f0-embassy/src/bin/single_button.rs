@@ -26,7 +26,7 @@ async fn main(_spawner: Spawner) {
             info!("{}", event);
             match event {
                 Event::Press => board.led.set_high(),
-                Event::Release { .. } => board.led.set_low(),
+                Event::Release => board.led.set_low(),
                 _ => {}
             }
         }

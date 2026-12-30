@@ -43,11 +43,7 @@ fn a_hold_is_not_a_click() {
     ];
     assert_eq!(
         events(&mut new_button(), &calls),
-        [
-            (0, Event::Press),
-            (500, hold(0, 0)),
-            (600, Event::Release { duration_ms: 600 }),
-        ]
+        [(0, Event::Press), (500, hold(0, 0)), (600, Event::Release),]
     );
 }
 
@@ -71,7 +67,7 @@ fn a_hold_after_clicks_reports_them_instead_of_a_click() {
             (200, Event::Press),
             (700, hold(2, 0)),
             (950, hold(2, 1)),
-            (1000, Event::Release { duration_ms: 800 }),
+            (1000, Event::Release),
         ]
     );
 }
@@ -96,14 +92,4 @@ fn the_level_of_a_hold_stops_at_255() {
     let expected = (0..300).map(|n| hold(0, n.min(255) as u8));
     let reported = events(&mut new_button(), &calls);
     assert!(reported[1..].iter().map(|&(_, event)| event).eq(expected));
-}
-
-#[test]
-fn the_duration_of_a_press_starts_over_after_2_to_the_32_milliseconds() {
-    let release = (1 << 32) + 100;
-    let calls = [(true, 0), (true, release), (false, release)];
-    assert_eq!(
-        events(&mut new_button(), &calls)[1..],
-        [(release, Event::Release { duration_ms: 100 })]
-    );
 }

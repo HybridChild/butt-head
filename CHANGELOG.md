@@ -50,6 +50,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **`Event::Release` no longer has `click_follows`.** It was also `true` for a click that went on to be part of a hold, for which no `Click` is reported. `cancel_pending_click()` returns whether there was a click to cancel.
 
+- **`Event::Release` no longer has `duration`.** To act once the button has been down for a certain time, match on the `level` of `Event::Hold`. For the exact time, keep the `now` of the `Press`:
+
+  ```rust
+  // Before
+  Some(Event::Release { duration, .. }) if duration.as_millis() >= 5000 => factory_reset(),
+  // After, while the button is still down: 500 + 18 * 250 ms with the default settings
+  Some(Event::Hold { level: 18, .. }) => factory_reset(),
+  // Or when it comes up
+  Some(Event::Press) => pressed_at = now,
+  Some(Event::Release) if now - pressed_at >= 5000 => factory_reset(),
+  ```
+
 - **`Config` is built with `const fn`s** instead of a struct literal, and its fields are private. It starts from the defaults: a click timeout of 200 ms, a hold delay of 500 ms, a hold interval of 250 ms and no maximum click count. A `hold_interval_ms` or `max_click_count` of 0 panics, which in a `static` is a compile error.
 
   ```rust
@@ -92,7 +104,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `update()` is `#[must_use]`, because the event in a dropped result is lost.
 - Without a `max_click_count`, a gesture ends at 255 clicks. The count used to stop there while the gesture went on.
-- The main loop in `tools/binary-analyzer` takes 557 B of flash on a Cortex-M0+ instead of 1105 B, and 541 B on a Cortex-M4F instead of 569 B. A button takes 16 B of RAM on both.
+- The main loop in `tools/binary-analyzer` takes 505 B of flash on a Cortex-M0+ instead of 1105 B, and 521 B on a Cortex-M4F instead of 569 B. A button takes 12 B of RAM on both.
 
 ### Fixed
 

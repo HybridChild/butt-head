@@ -42,7 +42,7 @@ loop {
 
     match result.event {
         Some(Event::Press) => led_on(),
-        Some(Event::Release { .. }) => led_off(),
+        Some(Event::Release) => led_off(),
         Some(Event::Click { count: 1 }) => next_track(),
         Some(Event::Click { count: 2 }) => previous_track(),
         Some(Event::Hold { level: 0, .. }) => power_off(),
@@ -56,7 +56,7 @@ The first argument is whether the button is down. The examples here use `pin.is_
 | Event | Reported |
 |-------|----------|
 | `Press` | when the button goes down |
-| `Release { duration_ms }` | when it comes up, with how long it was down |
+| `Release` | when it comes up |
 | `Click { count }` | when it has been [clicked](#clicks) and the wait for another click is over |
 | `Hold { clicks_before, level }` | when it has been down long enough to be a [hold](#holds), and then again and again until it comes up |
 
@@ -144,14 +144,16 @@ match button.update(pin.is_low(), millis()).event {
 }
 ```
 
-To act on how long the button was down when it comes up, use the `Release` instead:
+To act once the button has been down for a certain time, match on the level that is reported then. Level 0 comes at the hold delay and each level after it one hold interval later, so with the default settings level 18 comes after 500 + 18 × 250 = 5000 ms:
 
 ```rust
 match button.update(pin.is_low(), millis()).event {
-    Some(Event::Release { duration_ms: 5000.. }) => factory_reset(),
+    Some(Event::Hold { level: 18, .. }) => factory_reset(),
     _ => {}
 }
 ```
+
+To act on how long the button was down once it comes up, keep the time you passed with the `Press` and subtract it from the one you pass with the `Release`.
 
 `level` stops at 255, which takes 64 seconds with the default interval.
 
@@ -225,7 +227,7 @@ An application that is busy can call late. The library goes by the times it is g
 ```rust
 button.update(true, 0);    // Press
 button.update(false, 600); // Hold, because the button was down for more than 500 ms
-button.update(false, 600); // Release { duration_ms: 600 }
+button.update(false, 600); // Release
 ```
 
 The second call reports the older event with `Immediate` as its hint, and the third finds that the button has changed. When the button has not changed, pass the current time, however late the call is.
@@ -266,7 +268,7 @@ loop {
 - **Repeat a change while the hint is `Immediate`.** The inner loop does that, so that an event that was due before the change does not take its place.
 - **Make the queue long enough** for every change that can happen while the application is busy. A change that does not fit is lost.
 
-Holds that were due while no call came are skipped. A button held from 0 and next looked at after 2100 ms reports one `Hold` with `level: 0`, and the next at 2250 ms, where it would have come anyway.
+Holds that were due while no call came are skipped. A button held from 0 and next looked at after 2100 ms reports one `Hold` with `level: 0`, and the next at 2250 ms, where it would have come anyway. The skipped holds do not count towards the level, so an action that waits for a certain level comes one hold interval later for each of them.
 
 ## Debouncing
 
@@ -356,7 +358,7 @@ loop {
                     both_pressed();
                 }
             }
-            Some(Event::Release { .. }) => {
+            Some(Event::Release) => {
                 pressed_at[this] = None;
                 if together {
                     buttons[this].cancel_pending_click();
