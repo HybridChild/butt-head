@@ -7,6 +7,7 @@ use panic_probe as _;
 
 use embassy_stm32::exti::{self, ExtiInput};
 use embassy_stm32::gpio::{Level, Output, Pull, Speed};
+use embassy_stm32::mode::Async;
 use embassy_stm32::{bind_interrupts, interrupt};
 use embassy_time::Instant;
 
@@ -38,7 +39,7 @@ impl Board {
 }
 
 /// A button that pulls its pin low while it is pressed.
-pub struct Button(ExtiInput<'static>);
+pub struct Button(ExtiInput<'static, Async>);
 
 impl Button {
     /// Whether the button is down.
