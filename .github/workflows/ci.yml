@@ -46,7 +46,7 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
-          targets: thumbv6m-none-eabi
+          targets: thumbv6m-none-eabi,thumbv8m.main-none-eabihf
 
       - run: scripts/ci-local clippy
 

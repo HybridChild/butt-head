@@ -66,7 +66,7 @@ loop {
 }
 ```
 
-## Footprint
+## Footprint and Speed
 
 | | Size |
 |-|------|
@@ -75,6 +75,13 @@ loop {
 | RAM per button | 12 B |
 
 The code sizes are those of a whole main loop with one button, from the [binary report](reports/binary_report.md). Any number of buttons can share a configuration, which takes 16 B of flash.
+
+| | Time |
+|-|------|
+| Slowest `update()`, Cortex-M0+ at 125 MHz | 5.1 µs |
+| Slowest `update()`, Cortex-M33 at 150 MHz | 2.9 µs |
+
+The slowest call is one that reports a `Hold`. The times are averages measured on an [RP2040](reports/rp2040_benchmarks.md) and an [RP2350](reports/rp2350_benchmarks.md), with the code optimized for size as in the table above. Optimized for speed, the same calls take about half as long.
 
 ## Documentation
 

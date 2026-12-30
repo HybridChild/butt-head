@@ -12,7 +12,7 @@ Each fact has one home. Correct it there rather than restating it elsewhere, thi
 | [docs/FEATURES.md](docs/FEATURES.md) | How the API is used, with recipes | writing example or user-facing code |
 | [docs/DESIGN.md](docs/DESIGN.md) | The mechanism, the priorities, the non-goals, and the decisions with their prices | changing behavior, or assessing the crate |
 | rustdoc | The contract of a single declaration, and the reason behind it | changing that declaration |
-| `reports/` | Measured flash and RAM | making a claim about size |
+| `reports/` | Measured flash, RAM and cycles per `update()` | making a claim about size or speed |
 | [CHANGELOG.md](CHANGELOG.md) | User-visible changes, under `[Unreleased]` until a release | finishing a user-visible change |
 
 ## Invariants of `src/`
@@ -60,9 +60,10 @@ cargo test
 cargo clippy --all-targets --all-features -- -D warnings
 scripts/format.sh                          # formats every crate in the repository
 tools/binary-analyzer/generate_report.sh   # measures flash and RAM into reports/
+tools/benchmark/run_benchmark.sh rp2040    # or rp2350: measures cycles on a connected board into reports/
 ```
 
-The examples under `examples/` and the tool under `tools/` are separate crates.
+The examples under `examples/` and the tools under `tools/` are separate crates.
 
 ## Documentation Standards
 
