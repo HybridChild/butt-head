@@ -7,6 +7,8 @@ updates:
       - "/examples/native"
       - "/examples/stm32f0"
       - "/examples/stm32f0-embassy"
+      - "/tools/benchmark/rp2040"
+      - "/tools/benchmark/rp2350"
       - "/tools/binary-analyzer/test-binary"
     schedule:
       interval: "weekly"

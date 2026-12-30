@@ -27,6 +27,8 @@ step_fmt() {
         examples/native \
         examples/stm32f0 \
         examples/stm32f0-embassy \
+        tools/benchmark/rp2040 \
+        tools/benchmark/rp2350 \
         tools/binary-analyzer/test-binary; do
         (cd "$crate" && cargo fmt -- --check)
     done
@@ -37,8 +39,12 @@ step_clippy() {
     cargo clippy --all-targets --all-features -- -D warnings
 
     # Without --all-targets, which needs the `test` crate that bare-metal targets lack
-    if has_target thumbv6m-none-eabi "the binary analyzer"; then
+    if has_target thumbv6m-none-eabi "the binary analyzer and the RP2040 benchmark"; then
         (cd tools/binary-analyzer/test-binary && cargo clippy -- -D warnings)
+        (cd tools/benchmark/rp2040 && cargo clippy -- -D warnings)
+    fi
+    if has_target thumbv8m.main-none-eabihf "the RP2350 benchmark"; then
+        (cd tools/benchmark/rp2350 && cargo clippy -- -D warnings)
     fi
 }
 

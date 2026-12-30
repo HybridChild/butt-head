@@ -1,0 +1,23 @@
+[package]
+name = "butt-head-bench-rp2350"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+butt-head = { path = "../../.." }
+cortex-m = "0.7"
+cortex-m-rt = "0.7"
+cortex-m-semihosting = "0.5"
+rp235x-hal = { version = "0.4", features = ["critical-section-impl", "rt"] }
+rtt-target = "0.6.2"
+
+[profile.release]
+opt-level = 3          # Optimize for speed
+lto = true             # Link-time optimization across the crates
+codegen-units = 1      # Better optimization (single compilation unit)
+debug = true           # Keep symbols for probe-rs
+
+[profile.size]
+inherits = "release"
+opt-level = "z"        # Optimize for size
